@@ -54,7 +54,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(16, 14, 16, 12) }
         header.addView(TextView(this).apply { text = "◉"; textSize = 25f; setTextColor(-1); gravity = Gravity.CENTER; background = android.graphics.drawable.GradientDrawable().apply { setColor(accent); cornerRadius = 30f } }, LinearLayout.LayoutParams(42,42))
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10,0,0,0); addView(TextView(this).apply { text = "RINGTONE STUDIO"; textSize = 14f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }); addView(TextView(this).apply { text = "MAKE IT FEEL YOURS"; textSize = 8f; setTextColor(muted) }) }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10,0,0,0); addView(TextView(this@MainActivity).apply { text = "RINGTONE STUDIO"; textSize = 14f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }); addView(TextView(this@MainActivity).apply { text = "MAKE IT FEEL YOURS"; textSize = 8f; setTextColor(muted) }) }
         header.addView(brand, LinearLayout.LayoutParams(0,-2,1f))
         header.addView(Button(this).apply { text = "⚙"; setOnClickListener { status.text = "Settings" } })
         root.addView(header)
