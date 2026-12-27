@@ -1,26 +1,25 @@
 # Ringtone Studio
 
-Ringtone Studio is an Android app prototype for creating, previewing, saving and setting original ringtone tones.
+Ringtone Studio is an Android app for browsing, previewing, importing, saving and assigning ringtone sounds.
 
 ## Implemented in source
-- 120 programmatically generated original tone patterns across Classic, Melody, Soft, Digital, Nature and Rhythm categories.
-- Search by ringtone title or category.
-- Three-second audio preview for each tone.
-- Save an eight-second WAV ringtone into the device's Ringtones media collection.
-- Request Android's special "Modify system settings" access and set a chosen tone as the default incoming-call ringtone.
-- Random button chooses a random tone and attempts to set it as the phone ringtone.
-- Next button cycles through the tone list and attempts to set the next ringtone.
-- No call recording, microphone capture or background call monitoring.
+- 120 generated original tone patterns across Classic, Melody, Soft, Digital, Nature and Rhythm categories.
+- Search, three-second preview, saved favorites and a saved-sounds view.
+- Import audio from the phone using Android's document picker.
+- Save generated tones as WAV files in the device's Ringtones collection.
+- Set phone ringtone, notification sound or alarm sound after Android's required system-settings permission is granted.
+- Choose a contact and assign the saved sound as that contact's ringtone after the user grants Contacts permission.
+- Random and sequential ringtone modes.
+- Premium information screen with two anonymous UPI QR payment choices; the first QR option is intentionally not displayed.
 
-## Not implemented yet
-- Per-contact ringtone assignment (needs contact picker, permission and contact update flow).
-- Paid subscription checkout and premium entitlement verification. The UI displays ₹15/month, but no payment is taken and no premium access is activated.
-- Final UI polish, build verification on a real device, and signed APK.
+## Payment limitation
+The two QR images are displayed for manual UPI payment. The app does not yet verify payments automatically or activate a 30-day Premium entitlement. A secure verification/approval service or a configured payment provider is still required. The UI does not display payee names or personal account identifiers.
 
 ## Requirements
 - Android 10 (API 29) or newer.
-- The user must grant the app Android's special "Modify system settings" permission to change the default ringtone.
-- Saving a tone creates a WAV file in the device's Ringtones collection.
+- The user must grant Android's special "Modify system settings" access to change system sounds.
+- The user must grant Contacts permission to assign a contact-specific ringtone.
+- QR payments must be manually verified until a secure payment backend is connected.
 
 ## Build
-Open this repository in Android Studio, sync Gradle, then build and run the app configuration on an Android 10+ device.
+GitHub Actions builds a debug APK on pushes to the main branch and uploads it as the `Ringtone-Studio-debug` artifact. A debug APK is for testing; a signed release APK and real-device validation are still required before public distribution.
