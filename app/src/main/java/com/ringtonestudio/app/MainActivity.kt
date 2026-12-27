@@ -38,6 +38,9 @@ class MainActivity : Activity() {
     private var pendingContactUri: Uri? = null
     private var pendingAudioUri: Uri? = null
     private var pendingRingtoneType: Int = RingtoneManager.TYPE_RINGTONE
+    private var showingSavedOnly = false
+    private lateinit var mainScroll: ScrollView
+    private val favorites by lazy { getSharedPreferences("ringtone_studio", MODE_PRIVATE) }
 
     data class Tone(val id: Int, val title: String, val category: String, val firstHz: Int, val secondHz: Int)
 
@@ -65,6 +68,7 @@ class MainActivity : Activity() {
         header.addView(Button(this).apply { text = "⚙"; setOnClickListener { status.text = "Settings" } })
         root.addView(header)
         val scroll = ScrollView(this)
+        mainScroll = scroll
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16,10,16,18) }
         scroll.addView(page)
         page.addView(TextView(this).apply { text = "YOUR SOUND. YOUR STYLE."; textSize = 10f; setTextColor(0xFFB79CFF.toInt()); typeface = Typeface.DEFAULT_BOLD })
@@ -75,7 +79,7 @@ class MainActivity : Activity() {
         hero.addView(TextView(this).apply { text = "▂▅▇▅▃▆▂"; textSize = 28f; setTextColor(0xFF9A8BFF.toInt()); gravity = Gravity.RIGHT })
         page.addView(hero, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = 12 })
         val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(8,14,8,14); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 20f } }
-        listOf("12\nDEMO TONES","0\nFAVORITES","3\nSMART MODES").forEach { t -> stats.addView(TextView(this).apply { text = t; textSize = 11f; gravity = Gravity.CENTER; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0,-2,1f)) }
+        listOf("120\nDEMO TONES","Saved\nFAVORITES","3\nSMART MODES").forEach { t -> stats.addView(TextView(this).apply { text = t; textSize = 11f; gravity = Gravity.CENTER; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0,-2,1f)) }
         page.addView(stats)
         page.addView(TextView(this).apply { text = "CREATE YOUR SOUND\nRingtone editor"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,10) })
         val editor = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(18,22,18,22); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 22f } }
@@ -146,6 +150,8 @@ class MainActivity : Activity() {
         }
         if (items.isEmpty()) status.text = "No matching ringtones found."
     }
+
+    private fun isFavorite(tone: Tone): Boolean = favorites.getBoolean("favorite_" + tone.id, false)
 
     private fun makePcm(tone: Tone, seconds: Int = 3): ShortArray {
         val rate = 44100
