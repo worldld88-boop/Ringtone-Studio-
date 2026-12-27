@@ -112,8 +112,9 @@ class MainActivity : Activity() {
         page.addView(TextView(this).apply { text = "ALL MODES BUNDLE\n₹15 / month • 30 days\nUnlock Random, Sequential and Contact modes together."; textSize = 15f; setTextColor(-1); setPadding(16,18,16,18); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 20f } })
         page.addView(TextView(this).apply { text = "PREMIUM PAYMENT\\n₹15 / 30 DAYS"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,22,0,10) })
         page.addView(TextView(this).apply { text = "Scan any one QR code with your UPI app. Names are intentionally hidden."; textSize = 12f; setTextColor(muted); setPadding(0,0,0,10) })
-        val paymentAccounts = listOf("Payment QR 1", "Payment QR 2", "Payment QR 3")
-        paymentAccounts.forEachIndexed { index, label ->
+        // Only the two approved payment QR images are shown. The first QR is intentionally excluded.
+        val paymentAccounts = listOf(2 to "UPI Payment Option 1", 3 to "UPI Payment Option 2")
+        paymentAccounts.forEach { (qrNumber, label) ->
             val paymentCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -134,7 +135,7 @@ class MainActivity : Activity() {
                 contentDescription = label
             }
             try {
-                val encoded = assets.open("payment_qr_${index + 1}.b64").bufferedReader().use { it.readText().trim() }
+                val encoded = assets.open("payment_qr_${qrNumber}.b64").bufferedReader().use { it.readText().trim() }
                 val bytes = Base64.decode(encoded, Base64.DEFAULT)
                 val qrBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 if (qrBitmap != null) qrImage.setImageBitmap(qrBitmap)
@@ -193,7 +194,6 @@ class MainActivity : Activity() {
                 setPadding(10, 8, 10, 8)
                 setBackgroundColor(0xFF1B2130.toInt())
             }
-            selectedTone = tone
             card.addView(TextView(this).apply {
                 text = "${tone.title}  •  ${tone.category}"
                 textSize = 15f
@@ -202,15 +202,15 @@ class MainActivity : Activity() {
             val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             actions.addView(Button(this).apply {
                 text = "▶ Play"
-                setOnClickListener { preview(tone) }
+                setOnClickListener { selectedTone = tone; preview(tone) }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             actions.addView(Button(this).apply {
                 text = "Save"
-                setOnClickListener { saveTone(tone, false) }
+                setOnClickListener { selectedTone = tone; saveTone(tone, false) }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             actions.addView(Button(this).apply {
                 text = "Set"
-                setOnClickListener { chooseAndSet(tone) }
+                setOnClickListener { selectedTone = tone; chooseAndSet(tone) }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             actions.addView(Button(this).apply {
                 text = if (isFavorite(tone)) "♥" else "♡"
