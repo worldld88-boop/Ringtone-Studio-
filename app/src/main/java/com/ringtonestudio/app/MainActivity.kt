@@ -655,7 +655,11 @@ class MainActivity : Activity() {
             }?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "Imported Audio"
             val safeName = originalName.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80)
             val extension = safeName.substringAfterLast('.', "")
-            val finalName = if (extension.isNotBlank()) safeName else "${safeName}.audio"
+            val mimeExtension = android.webkit.MimeTypeMap.getSingleton()
+                .getExtensionFromMimeType(mimeType)
+                ?.takeIf { it.isNotBlank() }
+                ?: "mp3"
+            val finalName = if (extension.isNotBlank()) safeName else "${safeName}.${mimeExtension}"
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "${System.currentTimeMillis()}_${finalName}")
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
