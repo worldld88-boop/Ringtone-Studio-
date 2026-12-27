@@ -712,25 +712,40 @@ class MainActivity : Activity() {
     }
 
     private fun importAudio(source: Uri) {
+        var dest: Uri? = null
         try {
+            val mimeType = contentResolver.getType(source) ?: "audio/mpeg"
+            val originalName = android.provider.OpenableColumns.DISPLAY_NAME.let { column ->
+                contentResolver.query(source, arrayOf(column), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "Imported Audio"
+            val safeName = originalName.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80)
+            val extension = safeName.substringAfterLast('.', "")
+            val finalName = if (extension.isNotBlank()) safeName else "${safeName}.audio"
             val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, "Ringtone Studio Import ${System.currentTimeMillis()}")
-                put(MediaStore.MediaColumns.MIME_TYPE, contentResolver.getType(source) ?: "audio/*")
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "${System.currentTimeMillis()}_${finalName}")
+                put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "Ringtones/Ringtone Studio")
                 put(MediaStore.Audio.Media.IS_RINGTONE, 1)
+                put(MediaStore.Audio.Media.IS_NOTIFICATION, 1)
+                put(MediaStore.Audio.Media.IS_ALARM, 1)
             }
-            val dest = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+            dest = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("Could not create audio file")
-            contentResolver.openInputStream(source)?.use { input ->
-                contentResolver.openOutputStream(dest)?.use { output -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Could not read selected audio")
+            val input = contentResolver.openInputStream(source)
+                ?: throw IllegalStateException("Could not read selected audio")
+            val output = contentResolver.openOutputStream(dest)
+                ?: throw IllegalStateException("Could not write imported audio")
+            input.use { sourceStream -> output.use { targetStream -> sourceStream.copyTo(targetStream) } }
             lastSavedUri = dest
-            importedAudioName = "Imported audio"
-            editorFileLabel.text = "Selected: Imported audio • Saved in Ringtones/Ringtone Studio"
+            importedAudioName = originalName
+            editorFileLabel.text = "Selected: ${originalName} • Saved in Ringtones/Ringtone Studio"
             editorActions.visibility = android.view.View.VISIBLE
             status.text = "Audio imported. Preview it or choose where to set it."
         } catch (e: Exception) {
-            status.text = "Audio import failed: ${e.message}"
+            dest?.let { try { contentResolver.delete(it, null, null) } catch (_: Exception) {} }
+            status.text = "Audio import failed: ${e.message ?: "unsupported audio file"}"
         }
     }
 
