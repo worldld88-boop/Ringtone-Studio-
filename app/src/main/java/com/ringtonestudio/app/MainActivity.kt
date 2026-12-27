@@ -6,6 +6,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
@@ -43,6 +44,10 @@ class MainActivity : Activity() {
     private lateinit var toneList: LinearLayout
     private lateinit var searchBox: EditText
     private var audioTrack: AudioTrack? = null
+    private var importedPlayer: MediaPlayer? = null
+    private var importedAudioName: String? = null
+    private lateinit var editorActions: LinearLayout
+    private lateinit var editorFileLabel: TextView
     private var selectedTone: Tone? = null
     private var sequentialIndex = 0
     private var pendingSetUri: Uri? = null
@@ -256,6 +261,42 @@ class MainActivity : Activity() {
         val editor = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(18,22,18,22); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 22f } }
         editor.addView(TextView(this).apply { text = "⇧\nChoose audio from your phone\nMP3, WAV, M4A and supported audio files"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(muted) })
         editor.addView(Button(this).apply { text = "Browse files"; setOnClickListener { openAudioPicker() } })
+        editorFileLabel = TextView(this).apply {
+            text = "No audio selected yet"
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(0, 12, 0, 8)
+        }
+        editor.addView(editorFileLabel)
+        editorActions = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = android.view.View.GONE
+        }
+        editorActions.addView(Button(this).apply {
+            text = "▶  Preview selected audio"
+            setOnClickListener { previewImportedAudio() }
+        })
+        editorActions.addView(Button(this).apply {
+            text = "Ⅱ  Stop preview"
+            setOnClickListener { stopImportedPreview() }
+        })
+        editorActions.addView(Button(this).apply {
+            text = "Set as phone ringtone"
+            setOnClickListener { lastSavedUri?.let { setSystemSound(it, RingtoneManager.TYPE_RINGTONE) } }
+        })
+        editorActions.addView(Button(this).apply {
+            text = "Set as notification sound"
+            setOnClickListener { lastSavedUri?.let { setSystemSound(it, RingtoneManager.TYPE_NOTIFICATION) } }
+        })
+        editorActions.addView(Button(this).apply {
+            text = "Set as alarm sound"
+            setOnClickListener { lastSavedUri?.let { setSystemSound(it, RingtoneManager.TYPE_ALARM) } }
+        })
+        editorActions.addView(Button(this).apply {
+            text = "Set for a contact"
+            setOnClickListener { startContactPicker() }
+        })
+        editor.addView(editorActions)
         page.addView(editor)
         page.addView(TextView(this).apply { text = "FIND YOUR FREQUENCY\nSound library"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
         searchBox = EditText(this).apply { hint = "Search sounds..."; setSingleLine(true); setTextColor(-1); setHintTextColor(muted); setBackgroundColor(panel) }
@@ -594,10 +635,49 @@ class MainActivity : Activity() {
                 contentResolver.openOutputStream(dest)?.use { output -> input.copyTo(output) }
             } ?: throw IllegalStateException("Could not read selected audio")
             lastSavedUri = dest
-            status.text = "Audio imported. Choose Phone, Notification or Alarm below."
+            importedAudioName = "Imported audio"
+            editorFileLabel.text = "Selected: Imported audio • Saved in Ringtones/Ringtone Studio"
+            editorActions.visibility = android.view.View.VISIBLE
+            status.text = "Audio imported. Preview it or choose where to set it."
         } catch (e: Exception) {
             status.text = "Audio import failed: ${e.message}"
         }
+    }
+
+    private fun previewImportedAudio() {
+        val uri = lastSavedUri
+        if (uri == null) {
+            status.text = "Choose an audio file first."
+            return
+        }
+        try {
+            stopImportedPreview()
+            importedPlayer = MediaPlayer().apply {
+                setDataSource(this@MainActivity, uri)
+                setOnPreparedListener { player ->
+                    player.start()
+                    status.text = "Playing selected audio preview."
+                }
+                setOnCompletionListener { player ->
+                    status.text = "Audio preview finished."
+                }
+                setOnErrorListener { _, _, _ ->
+                    status.text = "Could not preview this audio format."
+                    true
+                }
+                prepareAsync()
+            }
+        } catch (e: Exception) {
+            status.text = "Preview failed: ${e.message ?: "unsupported audio"}"
+        }
+    }
+
+    private fun stopImportedPreview() {
+        importedPlayer?.let { player ->
+            try { if (player.isPlaying) player.stop() } catch (_: Exception) {}
+            try { player.reset(); player.release() } catch (_: Exception) {}
+        }
+        importedPlayer = null
     }
 
     private fun assignContactTone(contactUri: Uri) {
@@ -746,6 +826,7 @@ class MainActivity : Activity() {
             it.release()
         }
         audioTrack = null
+        stopImportedPreview()
         super.onDestroy()
     }
 }
