@@ -120,6 +120,7 @@ class MainActivity : Activity() {
                 setPadding(10, 8, 10, 8)
                 setBackgroundColor(0xFF1B2130.toInt())
             }
+            selectedTone = tone
             card.addView(TextView(this).apply {
                 text = "${tone.title}  •  ${tone.category}"
                 textSize = 15f
@@ -188,6 +189,109 @@ class MainActivity : Activity() {
         status.text = "Previewing ${tone.title}."
     }
 
+    private fun openAudioPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+        }
+        startActivityForResult(intent, 4101)
+    }
+
+    private fun saveToneForType(tone: Tone, type: Int) {
+        pendingRingtoneType = type
+        saveTone(tone, false)
+        lastSavedUri?.let { setSystemSound(it, type) }
+    }
+
+    private fun startContactPicker() {
+        startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), 4102)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        when (requestCode) {
+            4101 -> importAudio(uri)
+            4102 -> {
+                pendingContactUri = uri
+                if (checkSelfPermission(android.Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+                    assignContactTone(uri)
+                } else requestPermissions(arrayOf(android.Manifest.permission.WRITE_CONTACTS), 4103)
+            }
+        }
+    }
+
+    private fun importAudio(source: Uri) {
+        try {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, "Ringtone Studio Import ${System.currentTimeMillis()}")
+                put(MediaStore.MediaColumns.MIME_TYPE, contentResolver.getType(source) ?: "audio/*")
+                if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "Ringtones/Ringtone Studio")
+                put(MediaStore.Audio.Media.IS_RINGTONE, 1)
+            }
+            val dest = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create audio file")
+            contentResolver.openInputStream(source)?.use { input ->
+                contentResolver.openOutputStream(dest)?.use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Could not read selected audio")
+            lastSavedUri = dest
+            status.text = "Audio imported. Choose Phone, Notification or Alarm below."
+        } catch (e: Exception) {
+            status.text = "Audio import failed: ${e.message}"
+        }
+    }
+
+    private fun assignContactTone(contactUri: Uri) {
+        val toneUri = lastSavedUri
+        if (toneUri == null) {
+            status.text = "Save or import a ringtone first, then choose a contact."
+            return
+        }
+        try {
+            contentResolver.query(contactUri, arrayOf(ContactsContract.Contacts._ID), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val contactId = cursor.getLong(0)
+                    val values = ContentValues().apply {
+                        put(ContactsContract.Contacts.CUSTOM_RINGTONE, toneUri.toString())
+                    }
+                    val changed = contentResolver.update(
+                        ContactsContract.Contacts.CONTENT_URI, values,
+                        "${ContactsContract.Contacts._ID}=?", arrayOf(contactId.toString())
+                    )
+                    status.text = if (changed > 0) "Contact ringtone assigned." else "Could not update this contact."
+                }
+            }
+        } catch (e: Exception) {
+            status.text = "Contact ringtone failed: ${e.message}"
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4103 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            pendingContactUri?.let { assignContactTone(it) }
+        } else if (requestCode == 4103) {
+            status.text = "Contacts permission was not granted."
+        }
+    }
+
+    private fun setSystemSound(uri: Uri, type: Int) {
+        if (!Settings.System.canWrite(this)) {
+            pendingSetUri = uri
+            pendingRingtoneType = type
+            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+            status.text = "Allow Modify system settings, then return to Ringtone Studio."
+            return
+        }
+        try {
+            RingtoneManager.setActualDefaultRingtoneUri(this, type, uri)
+            status.text = "System sound updated successfully."
+        } catch (e: Exception) {
+            status.text = "Could not set system sound: ${e.message}"
+        }
+    }
+
     private fun saveTone(tone: Tone, setAsDefault: Boolean) {
         try {
             val values = ContentValues().apply {
@@ -222,7 +326,8 @@ class MainActivity : Activity() {
                     out.write((s.toInt() shr 8) and 0xFF)
                 }
             } ?: throw IllegalStateException("Could not write ringtone file")
-            lastSavedUri = uri\n            if (setAsDefault) setDefaultRingtone(uri) else status.text = "${tone.title} saved in Ringtones/Ringtone Studio."
+            lastSavedUri = uri
+            if (setAsDefault) setDefaultRingtone(uri) else status.text = "${tone.title} saved in Ringtones/Ringtone Studio."
         } catch (e: Exception) {
             status.text = "Save failed: ${e.message ?: "unknown error"}"
         }
@@ -252,8 +357,8 @@ class MainActivity : Activity() {
             return
         }
         try {
-            RingtoneManager.setActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE, uri)
-            status.text = "Phone ringtone successfully set."
+            RingtoneManager.setActualDefaultRingtoneUri(this, pendingRingtoneType, uri)
+            status.text = "System sound successfully set."
         } catch (e: Exception) {
             status.text = "Could not set ringtone: ${e.message ?: "system restriction"}"
         }
