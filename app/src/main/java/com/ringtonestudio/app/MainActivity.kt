@@ -201,61 +201,67 @@ class MainActivity : Activity() {
           `;
           document.head.appendChild(style);
 
-          // APK-only fallback previews for catalog rows that have no audio source.
-          // This synthesizes a short original ringtone-style preview; it does not
-          // download or stream copyrighted music.
+          // APK-only original musical preview for catalog items without a linked audio file.
+          // This is a generated ringtone-style melody, not the catalog's original recording.
           var rsAudioContext = null;
           var rsActiveNodes = [];
+          var rsPreviewTimer = null;
           function rsStopPreview() {
+            if (rsPreviewTimer) { clearTimeout(rsPreviewTimer); rsPreviewTimer = null; }
             rsActiveNodes.forEach(function(node) { try { node.stop(); } catch (_) {} });
             rsActiveNodes = [];
           }
-          function rsPlayPreview(index) {
+          function rsPlayPreview(index, button) {
             try {
               var AudioCtx = window.AudioContext || window.webkitAudioContext;
               if (!AudioCtx) return;
               rsStopPreview();
               rsAudioContext = rsAudioContext || new AudioCtx();
-              if (rsAudioContext.state === 'suspended') rsAudioContext.resume();
-              var base = 330 + ((index * 37) % 700);
-              var second = 440 + ((index * 53) % 850);
-              [base, second, base * 1.25, second * 0.75].forEach(function(freq, i) {
-                var osc = rsAudioContext.createOscillator();
-                var gain = rsAudioContext.createGain();
-                var start = rsAudioContext.currentTime + i * 0.48;
-                osc.type = 'sine';
-                osc.frequency.value = freq;
-                gain.gain.setValueAtTime(0.0001, start);
-                gain.gain.linearRampToValueAtTime(0.13, start + 0.035);
-                gain.gain.setValueAtTime(0.13, start + 0.30);
-                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.43);
-                osc.connect(gain); gain.connect(rsAudioContext.destination);
-                osc.start(start); osc.stop(start + 0.45);
+              var ctx = rsAudioContext;
+              var startAt = ctx.currentTime + 0.06;
+              var scale = [0,2,4,7,9,7,4,2, 0,4,7,11,9,7,4,2];
+              var root = 220 + ((index * 19) % 110);
+              var beat = 0.27;
+              function note(freq, at, duration, volume, type) {
+                var osc = ctx.createOscillator();
+                var gain = ctx.createGain();
+                osc.type = type || 'triangle';
+                osc.frequency.setValueAtTime(freq, at);
+                gain.gain.setValueAtTime(0.0001, at);
+                gain.gain.linearRampToValueAtTime(volume, at + 0.025);
+                gain.gain.setValueAtTime(volume, at + duration * 0.68);
+                gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.start(at); osc.stop(at + duration + 0.02);
                 rsActiveNodes.push(osc);
-              });
+              }
+              for (var n=0; n<scale.length; n++) {
+                var t=startAt+n*beat;
+                var hz=root*Math.pow(2,scale[(n+index)%scale.length]/12);
+                note(hz,t,beat*0.88,0.10,'triangle');
+                if (n%4===0) note(root/2,t,beat*1.65,0.045,'sine');
+              }
+              if (ctx.state === 'suspended') ctx.resume();
+              if (button) button.setAttribute('aria-label','Playing generated melody preview');
+              rsPreviewTimer = setTimeout(rsStopPreview, scale.length*beat*1000+300);
             } catch (_) {}
           }
-          function rsWireSoundButtons() {
-            var rows = document.querySelectorAll('.tone-row, .sound-row, .sound-item, .track-row, [data-tone]');
-            rows.forEach(function(row, index) {
-              var buttons = row.querySelectorAll('button, [role="button"]');
-              buttons.forEach(function(btn) {
-                if (btn.__rsPreviewBound) return;
-                var label = ((btn.getAttribute('aria-label') || '') + ' ' + (btn.textContent || '')).trim().toLowerCase();
-                if (!(/play|▶|►|♫/.test(label))) return;
-                btn.__rsPreviewBound = true;
-                btn.addEventListener('click', function(ev) {
-                  // Only synthesize when this row has no playable media element/source.
-                  var media = row.querySelector('audio, video');
-                  if (media && (media.currentSrc || media.src)) return;
-                  ev.preventDefault();
-                  ev.stopImmediatePropagation();
-                  rsPlayPreview(index + 1);
-                  btn.setAttribute('aria-label', 'Playing generated preview');
-                }, true);
-              });
-            });
-          }
+          // Capture Play controls across varying catalog row markup, but leave real audio/video controls alone.
+          document.addEventListener('click', function(ev) {
+            var btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],a') : null;
+            if (!btn) return;
+            var label = ((btn.getAttribute('aria-label') || '') + ' ' + (btn.getAttribute('title') || '') + ' ' + (btn.textContent || '')).trim().toLowerCase();
+            if (!(/play|▶|►|♫/.test(label)) || /pause|stop/.test(label)) return;
+            var row = btn.closest('.tone-row,.sound-row,.sound-item,.track-row,[data-tone],li,article') || btn.parentElement;
+            if (!row) return;
+            var media = row.querySelector('audio,video');
+            if (media && (media.currentSrc || media.src || media.querySelector('source'))) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            ev.stopImmediatePropagation();
+            var all = Array.prototype.slice.call(document.querySelectorAll('button,[role="button"],a'));
+            rsPlayPreview(Math.max(1,all.indexOf(btn)+1),btn);
+          }, true);
           function rsHideInstallPrompt() {
             Array.prototype.forEach.call(document.querySelectorAll('body *'), function(el) {
               if (el.children.length > 3) return;
