@@ -246,12 +246,16 @@ class MainActivity : Activity() {
               rsPreviewTimer = setTimeout(rsStopPreview, scale.length*beat*1000+300);
             } catch (_) {}
           }
+          document.addEventListener('visibilitychange', function() { if (document.hidden) rsStopPreview(); });
+          window.addEventListener('pagehide', rsStopPreview);
+          window.addEventListener('beforeunload', rsStopPreview);
           // Capture Play controls across varying catalog row markup, but leave real audio/video controls alone.
           document.addEventListener('click', function(ev) {
             var btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],a') : null;
             if (!btn) return;
             var label = ((btn.getAttribute('aria-label') || '') + ' ' + (btn.getAttribute('title') || '') + ' ' + (btn.textContent || '')).trim().toLowerCase();
-            if (!(/play|▶|►|♫/.test(label)) || /pause|stop/.test(label)) return;
+            if (/pause|stop/.test(label)) { rsStopPreview(); return; }
+            if (!(/play|▶|►|♫/.test(label))) return;
             var row = btn.closest('.tone-row,.sound-row,.sound-item,.track-row,[data-tone],li,article') || btn.parentElement;
             if (!row) return;
             var media = row.querySelector('audio,video');
