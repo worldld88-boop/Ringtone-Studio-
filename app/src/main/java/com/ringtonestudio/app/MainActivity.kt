@@ -98,7 +98,12 @@ class MainActivity : Activity() {
             settings.javaScriptCanOpenWindowsAutomatically = true
             settings.setSupportMultipleWindows(false)
             settings.userAgentString = settings.userAgentString + " RingtoneStudioAndroid"
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    view?.evaluateJavascript(CREATOR_PANEL_MOBILE_FIX, null)
+                }
+            }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
                     webView: WebView?,
@@ -132,6 +137,60 @@ class MainActivity : Activity() {
         if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
         else super.onBackPressed()
     }
+
+    private val CREATOR_PANEL_MOBILE_FIX = """
+        (function() {
+          if (window.__rsCreatorMobileFix) return;
+          window.__rsCreatorMobileFix = true;
+          var style = document.createElement('style');
+          style.id = 'rs-creator-mobile-fix';
+          style.textContent = `
+            .admin-preview { margin-top: 24px !important; padding-top: 18px !important; }
+            .admin-preview .section-heading { align-items: flex-start !important; gap: 12px !important; }
+            .admin-preview .admin-row { display:flex !important; justify-content:space-between !important; align-items:center !important; gap:12px !important; flex-wrap:wrap !important; }
+            .admin-preview .approval-item { display:flex !important; flex-direction:column !important; align-items:stretch !important; gap:14px !important; width:100% !important; box-sizing:border-box !important; padding:16px !important; margin:12px 0 !important; overflow-wrap:anywhere !important; }
+            .admin-preview .approval-item > div:first-child { display:flex !important; flex-direction:column !important; align-items:flex-start !important; gap:9px !important; min-width:0 !important; width:100% !important; }
+            .admin-preview .approval-item strong, .admin-preview .approval-item small, .admin-preview .approval-item b { display:block !important; max-width:100% !important; line-height:1.45 !important; overflow-wrap:anywhere !important; }
+            .admin-preview .approval-item .saved-download { display:inline-flex !important; align-items:center !important; gap:8px !important; min-height:42px !important; padding:8px 12px !important; }
+            .admin-preview .approval-actions { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important; width:100% !important; }
+            .admin-preview .approval-actions button { min-width:0 !important; min-height:46px !important; width:100% !important; white-space:normal !important; }
+            #rs-payment-image-viewer { position:fixed; inset:0; z-index:2147483647; background:#080615; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); box-sizing:border-box; }
+            #rs-payment-image-viewer .rs-viewer-bar { height:54px; flex:0 0 54px; display:flex; align-items:center; gap:14px; color:#fff; font:600 16px sans-serif; }
+            #rs-payment-image-viewer button { border:1px solid #55447d; background:#211a3d; color:#fff; border-radius:12px; min-width:76px; min-height:42px; padding:8px 14px; font-size:15px; }
+            #rs-payment-image-viewer .rs-viewer-image-wrap { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+            #rs-payment-image-viewer img { display:block; max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; }
+          `;
+          document.head.appendChild(style);
+          function closeViewer() {
+            var v = document.getElementById('rs-payment-image-viewer');
+            if (v) v.remove();
+            if (history.state && history.state.rsPaymentViewer) history.back();
+          }
+          function openViewer(src) {
+            if (!src) return;
+            var old = document.getElementById('rs-payment-image-viewer');
+            if (old) old.remove();
+            var v = document.createElement('div');
+            v.id = 'rs-payment-image-viewer';
+            v.innerHTML = '<div class="rs-viewer-bar"><button type="button" aria-label="Back">← Back</button><span>Payment screenshot</span></div><div class="rs-viewer-image-wrap"><img alt="Payment screenshot" /></div>';
+            v.querySelector('img').src = src;
+            v.querySelector('button').addEventListener('click', closeViewer);
+            document.body.appendChild(v);
+            history.pushState({rsPaymentViewer:true}, '');
+          }
+          document.addEventListener('click', function(e) {
+            var link = e.target && e.target.closest ? e.target.closest('a.saved-download') : null;
+            if (link) {
+              e.preventDefault(); e.stopPropagation();
+              openViewer(link.href);
+            }
+          }, true);
+          window.addEventListener('popstate', function() {
+            var v = document.getElementById('rs-payment-image-viewer');
+            if (v) v.remove();
+          });
+        })();
+    """.trimIndent()
 
     private fun renderHome() {
         val bg = 0xFF0B0820.toInt()
