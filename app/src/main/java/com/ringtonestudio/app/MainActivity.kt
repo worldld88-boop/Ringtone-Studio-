@@ -200,6 +200,85 @@ class MainActivity : Activity() {
             #rs-payment-image-viewer img { display:block; max-width:100%; max-height:100%; width:auto; height:auto; object-fit:contain; }
           `;
           document.head.appendChild(style);
+
+          // APK-only fallback previews for catalog rows that have no audio source.
+          // This synthesizes a short original ringtone-style preview; it does not
+          // download or stream copyrighted music.
+          var rsAudioContext = null;
+          var rsActiveNodes = [];
+          function rsStopPreview() {
+            rsActiveNodes.forEach(function(node) { try { node.stop(); } catch (_) {} });
+            rsActiveNodes = [];
+          }
+          function rsPlayPreview(index) {
+            try {
+              var AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (!AudioCtx) return;
+              rsStopPreview();
+              rsAudioContext = rsAudioContext || new AudioCtx();
+              if (rsAudioContext.state === 'suspended') rsAudioContext.resume();
+              var base = 330 + ((index * 37) % 700);
+              var second = 440 + ((index * 53) % 850);
+              [base, second, base * 1.25, second * 0.75].forEach(function(freq, i) {
+                var osc = rsAudioContext.createOscillator();
+                var gain = rsAudioContext.createGain();
+                var start = rsAudioContext.currentTime + i * 0.48;
+                osc.type = 'sine';
+                osc.frequency.value = freq;
+                gain.gain.setValueAtTime(0.0001, start);
+                gain.gain.linearRampToValueAtTime(0.13, start + 0.035);
+                gain.gain.setValueAtTime(0.13, start + 0.30);
+                gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.43);
+                osc.connect(gain); gain.connect(rsAudioContext.destination);
+                osc.start(start); osc.stop(start + 0.45);
+                rsActiveNodes.push(osc);
+              });
+            } catch (_) {}
+          }
+          function rsWireSoundButtons() {
+            var rows = document.querySelectorAll('.tone-row, .sound-row, .sound-item, .track-row, [data-tone]');
+            rows.forEach(function(row, index) {
+              var buttons = row.querySelectorAll('button, [role="button"]');
+              buttons.forEach(function(btn) {
+                if (btn.__rsPreviewBound) return;
+                var label = ((btn.getAttribute('aria-label') || '') + ' ' + (btn.textContent || '')).trim().toLowerCase();
+                if (!(/play|▶|►|♫/.test(label))) return;
+                btn.__rsPreviewBound = true;
+                btn.addEventListener('click', function(ev) {
+                  // Only synthesize when this row has no playable media element/source.
+                  var media = row.querySelector('audio, video');
+                  if (media && (media.currentSrc || media.src)) return;
+                  ev.preventDefault();
+                  ev.stopImmediatePropagation();
+                  rsPlayPreview(index + 1);
+                  btn.setAttribute('aria-label', 'Playing generated preview');
+                }, true);
+              });
+            });
+          }
+          function rsHideInstallPrompt() {
+            Array.prototype.forEach.call(document.querySelectorAll('body *'), function(el) {
+              if (el.children.length > 3) return;
+              var txt = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+              if (!txt || txt.length > 90 || !txt.includes('install')) return;
+              if (!txt.includes('ringtone studio')) return;
+              var node = el;
+              for (var depth = 0; depth < 4 && node && node !== document.body; depth++, node = node.parentElement) {
+                var pos = window.getComputedStyle(node).position;
+                if (pos === 'fixed' || pos === 'sticky') {
+                  node.style.setProperty('display', 'none', 'important');
+                  break;
+                }
+              }
+            });
+          }
+          rsWireSoundButtons();
+          rsHideInstallPrompt();
+          var rsObserver = new MutationObserver(function() {
+            rsWireSoundButtons();
+            rsHideInstallPrompt();
+          });
+          rsObserver.observe(document.documentElement, {childList:true, subtree:true});
           function closeViewer() {
             var v = document.getElementById('rs-payment-image-viewer');
             if (v) v.remove();
