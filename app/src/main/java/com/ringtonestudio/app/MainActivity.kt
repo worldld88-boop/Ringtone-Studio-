@@ -256,6 +256,9 @@ class MainActivity : Activity() {
             var label = ((btn.getAttribute('aria-label') || '') + ' ' + (btn.getAttribute('title') || '') + ' ' + (btn.textContent || '')).trim().toLowerCase();
             if (/pause|stop/.test(label)) { rsStopPreview(); return; }
             if (!(/play|▶|►|♫/.test(label))) return;
+            // Starting any catalog item should stop a previous generated preview first.
+            // If this row has real media, let the page's native player handle the click.
+            rsStopPreview();
             var row = btn.closest('.tone-row,.sound-row,.sound-item,.track-row,[data-tone],li,article') || btn.parentElement;
             if (!row) return;
             var media = row.querySelector('audio,video');
