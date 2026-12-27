@@ -23,8 +23,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.ImageView
 import android.graphics.Bitmap
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.graphics.Typeface
 import kotlin.math.PI
 import kotlin.math.sin
@@ -112,20 +112,44 @@ class MainActivity : Activity() {
         page.addView(TextView(this).apply { text = "ALL MODES BUNDLE\n₹15 / month • 30 days\nUnlock Random, Sequential and Contact modes together."; textSize = 15f; setTextColor(-1); setPadding(16,18,16,18); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 20f } })
         page.addView(TextView(this).apply { text = "PREMIUM PAYMENT\\n₹15 / 30 DAYS"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,22,0,10) })
         page.addView(TextView(this).apply { text = "Scan any one QR code with your UPI app. Names are intentionally hidden."; textSize = 12f; setTextColor(muted); setPadding(0,0,0,10) })
-        val paymentAccounts = listOf("Payment QR 1" to "9346802912@nyes", "Payment QR 2" to "worldld88-1@okhdfcbank", "Payment QR 3" to "9346802912-2@axl")
-        paymentAccounts.forEach { (label, vpa) ->
-            val paymentCard = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(14,14,14,14); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 18f } }
-            paymentCard.addView(TextView(this).apply { text = label; textSize = 15f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD })
-            val qrImage = ImageView(this).apply { setPadding(8,8,8,8); setBackgroundColor(-1); adjustViewBounds = true }
-            val matrix = QRCodeWriter().encode("upi://pay?pa=$vpa&am=15.00&cu=INR&tn=Ringtone%20Studio%20Premium", BarcodeFormat.QR_CODE, 600, 600)
-            val qrBitmap = Bitmap.createBitmap(600,600,Bitmap.Config.RGB_565)
-            for (x in 0 until 600) for (y in 0 until 600) qrBitmap.setPixel(x,y,if(matrix[x,y]) 0xFF000000.toInt() else -1)
-            qrImage.setImageBitmap(qrBitmap)
-            paymentCard.addView(qrImage, LinearLayout.LayoutParams(220,220))
-            paymentCard.addView(Button(this).apply { text = "Pay ₹15 with UPI"; setOnClickListener {
-                val uri = Uri.parse("upi://pay?pa=$vpa&am=15.00&cu=INR&tn=Ringtone%20Studio%20Premium")
-                try { startActivity(Intent(Intent.ACTION_VIEW, uri)) } catch (_: Exception) { status.text = "No UPI app found. Scan this QR instead." }
-            } })
+        val paymentAccounts = listOf("Payment QR 1", "Payment QR 2", "Payment QR 3")
+        paymentAccounts.forEachIndexed { index, label ->
+            val paymentCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(14,14,14,14)
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 18f }
+            }
+            paymentCard.addView(TextView(this).apply {
+                text = label
+                textSize = 15f
+                setTextColor(-1)
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            val qrImage = ImageView(this).apply {
+                setPadding(8,8,8,8)
+                setBackgroundColor(-1)
+                adjustViewBounds = true
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = label
+            }
+            try {
+                val encoded = assets.open("payment_qr_${index + 1}.b64").bufferedReader().use { it.readText().trim() }
+                val bytes = Base64.decode(encoded, Base64.DEFAULT)
+                val qrBitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (qrBitmap != null) qrImage.setImageBitmap(qrBitmap)
+                else throw IllegalStateException("QR image could not be decoded")
+            } catch (e: Exception) {
+                status.text = "$label could not be loaded: ${e.message}"
+            }
+            paymentCard.addView(qrImage, LinearLayout.LayoutParams(240,240))
+            paymentCard.addView(TextView(this).apply {
+                text = "Scan with any UPI app • Premium ₹15 / 30 days"
+                textSize = 12f
+                setTextColor(muted)
+                gravity = Gravity.CENTER
+                setPadding(0,8,0,0)
+            })
             page.addView(paymentCard, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = 10 })
         }
         page.addView(TextView(this).apply { text = "Payment approval and 30-day Premium activation will be enabled after the secure Creator Panel verification service is connected. Do not share your UPI PIN or OTP."; textSize = 11f; setTextColor(muted); setPadding(12,10,12,16) })
