@@ -278,10 +278,8 @@ class MainActivity : Activity() {
               }
             });
           }
-          rsWireSoundButtons();
           rsHideInstallPrompt();
           var rsObserver = new MutationObserver(function() {
-            rsWireSoundButtons();
             rsHideInstallPrompt();
           });
           rsObserver.observe(document.documentElement, {childList:true, subtree:true});
