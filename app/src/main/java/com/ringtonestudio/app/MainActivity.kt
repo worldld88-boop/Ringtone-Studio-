@@ -111,16 +111,6 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Android")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == filePickerRequest) {
-            val result = if (resultCode == RESULT_OK) data?.data?.let { arrayOf(it) } else null
-            uploadCallback?.onReceiveValue(result)
-            uploadCallback = null
-        }
-    }
-
-    @Deprecated("Deprecated in Android")
     override fun onBackPressed() {
         if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
         else super.onBackPressed()
@@ -461,6 +451,12 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == filePickerRequest) {
+            val result = if (resultCode == RESULT_OK) data?.data?.let { arrayOf(it) } else null
+            uploadCallback?.onReceiveValue(result)
+            uploadCallback = null
+            return
+        }
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
