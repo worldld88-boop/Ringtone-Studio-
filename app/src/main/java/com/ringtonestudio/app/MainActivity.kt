@@ -105,7 +105,24 @@ class MainActivity : Activity() {
         showTones(tones)
         root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(4,8,4,8); setBackgroundColor(0xFF0D0A24.toInt()) }
-        listOf("♫\nDiscover","✂\nEditor","☷\nLibrary","♡\nSaved").forEach { item -> nav.addView(TextView(this).apply { text = item; gravity = Gravity.CENTER; textSize = 10f; setTextColor(0xFFB79CFF.toInt()) }, LinearLayout.LayoutParams(0,48,1f)) }
+        val tabNames = listOf("♫\nDiscover", "✂\nEditor", "☷\nLibrary", "♡\nSaved")
+        tabNames.forEachIndexed { index, item ->
+            val tab = TextView(this).apply {
+                text = item
+                gravity = Gravity.CENTER
+                textSize = 10f
+                setTextColor(0xFFB79CFF.toInt())
+                setOnClickListener {
+                    when (index) {
+                        0 -> { showingSavedOnly = false; filterTones(); mainScroll.smoothScrollTo(0, 0) }
+                        1 -> { showingSavedOnly = false; filterTones(); mainScroll.smoothScrollTo(0, 450) }
+                        2 -> { showingSavedOnly = false; filterTones(); mainScroll.smoothScrollTo(0, toneList.top) }
+                        3 -> { showingSavedOnly = true; showTones(tones.filter { isFavorite(it) }); mainScroll.smoothScrollTo(0, toneList.top); status.text = "SAVED SOUNDS" }
+                    }
+                }
+            }
+            nav.addView(tab, LinearLayout.LayoutParams(0, 48, 1f))
+        }
         root.addView(nav)
         setContentView(root)
     }
