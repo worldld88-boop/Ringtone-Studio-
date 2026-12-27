@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private var pendingAudioUri: Uri? = null
     private var pendingRingtoneType: Int = RingtoneManager.TYPE_RINGTONE
     private var showingSavedOnly = false
+    private var selectedCategory = "All"
     private lateinit var mainScroll: ScrollView
     private val favorites by lazy { getSharedPreferences("ringtone_studio", MODE_PRIVATE) }
 
@@ -67,7 +68,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(16, 14, 16, 12) }
         header.addView(TextView(this).apply { text = "◉"; textSize = 25f; setTextColor(-1); gravity = Gravity.CENTER; background = android.graphics.drawable.GradientDrawable().apply { setColor(accent); cornerRadius = 30f } }, LinearLayout.LayoutParams(42,42))
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10,0,0,0); addView(TextView(this@MainActivity).apply { text = "RINGTONE STUDIO"; textSize = 14f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }); addView(TextView(this@MainActivity).apply { text = "MAKE IT FEEL YOURS"; textSize = 8f; setTextColor(muted) }) }
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10,0,0,0); addView(TextView(this@MainActivity).apply { text = "RINGTONE STUDIO"; textSize = 14f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }); addView(TextView(this@MainActivity).apply { text = "MAKE EVERY CALL YOURS"; textSize = 8f; setTextColor(muted) }) }
         header.addView(brand, LinearLayout.LayoutParams(0,-2,1f))
         header.addView(Button(this).apply { text = "⚙"; setOnClickListener { status.text = "Settings" } })
         root.addView(header)
@@ -93,7 +94,23 @@ class MainActivity : Activity() {
         page.addView(TextView(this).apply { text = "FIND YOUR FREQUENCY\nSound library"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
         searchBox = EditText(this).apply { hint = "Search sounds..."; setSingleLine(true); setTextColor(-1); setHintTextColor(muted); setBackgroundColor(panel) }
         page.addView(searchBox)
-        page.addView(Button(this).apply { text = "Search"; setOnClickListener { filterTones() } })
+        val categoriesRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10, 0, 10) }
+        listOf("All", "Classic", "Melody", "Soft", "Digital", "Nature", "Rhythm").forEach { category ->
+            val chip = Button(this).apply {
+                text = category
+                isAllCaps = false
+                textSize = 11f
+                setOnClickListener { selectedCategory = category; filterTones() }
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (selectedCategory == category) 0xFF33245F.toInt() else 0xFF151329.toInt())
+                    cornerRadius = 28f
+                    setStroke(1, if (selectedCategory == category) 0xFF8A6BFF.toInt() else 0xFF37304F.toInt())
+                }
+                setTextColor(if (selectedCategory == category) 0xFFD8CCFF.toInt() else muted)
+            }
+            categoriesRow.addView(chip, LinearLayout.LayoutParams(-2, 38).apply { rightMargin = 6 })
+        }
+        page.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(categoriesRow) })
         status = TextView(this).apply { text = "FEATURED SOUNDS  •  120 TONES"; textSize = 10f; setTextColor(0xFFB79CFF.toInt()); setPadding(0,12,0,8) }
         page.addView(status)
         toneList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -218,12 +235,14 @@ class MainActivity : Activity() {
             nav.addView(tab, LinearLayout.LayoutParams(0, 48, 1f))
         }
         root.addView(nav)
+        styleNativeControls(root)
         setContentView(root)
     }
     private fun filterTones() {
         val query = searchBox.text.toString().trim().lowercase()
         val source = if (showingSavedOnly) tones.filter { isFavorite(it) } else tones
-        showTones(if (query.isEmpty()) source else source.filter {
+        val categoryFiltered = if (selectedCategory == "All") source else source.filter { it.category == selectedCategory }
+        showTones(if (query.isEmpty()) categoryFiltered else categoryFiltered.filter {
             it.title.lowercase().contains(query) || it.category.lowercase().contains(query)
         })
     }
@@ -233,27 +252,40 @@ class MainActivity : Activity() {
         items.forEach { tone ->
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(10, 8, 10, 8)
-                setBackgroundColor(0xFF1B2130.toInt())
+                setPadding(12, 12, 12, 12)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF121426.toInt())
+                    cornerRadius = 20f
+                    setStroke(1, 0xFF292440.toInt())
+                }
             }
             card.addView(TextView(this).apply {
                 text = "${tone.title}  •  ${tone.category}"
-                textSize = 15f
-                setTextColor(0xFFFFFFFF.toInt())
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(0xFFF4F1FF.toInt())
+                setPadding(2, 0, 2, 10)
             })
-            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             actions.addView(Button(this).apply {
-                text = "▶ Play"
+                text = "▶"
+                contentDescription = "Play tone"
                 setOnClickListener { selectedTone = tone; preview(tone) }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }, LinearLayout.LayoutParams(46, 44).apply { rightMargin = 6 })
+            actions.addView(TextView(this).apply {
+                text = "▏▃▆▂▅▇▃▅"
+                textSize = 15f
+                setTextColor(0xFF9B86FF.toInt())
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(0, 44, 1f))
             actions.addView(Button(this).apply {
-                text = "Save"
+                text = "SAVE"
                 setOnClickListener { selectedTone = tone; saveTone(tone, false) }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }, LinearLayout.LayoutParams(62, 44).apply { rightMargin = 5 })
             actions.addView(Button(this).apply {
-                text = "Set"
+                text = "SET"
                 setOnClickListener { selectedTone = tone; chooseAndSet(tone) }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }, LinearLayout.LayoutParams(58, 44).apply { rightMargin = 5 })
             actions.addView(Button(this).apply {
                 text = if (isFavorite(tone)) "♥" else "♡"
                 setOnClickListener {
@@ -269,6 +301,34 @@ class MainActivity : Activity() {
             ).apply { bottomMargin = 8 })
         }
         if (items.isEmpty()) status.text = "No matching ringtones found."
+    }
+
+    private fun styleNativeControls(view: android.view.View) {
+        if (view is Button) {
+            view.isAllCaps = false
+            view.textSize = if (view.text.toString().length > 8) 11f else 12f
+            view.setTextColor(0xFFE7E0FF.toInt())
+            view.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF211A3D.toInt())
+                cornerRadius = 16f
+                setStroke(1, 0xFF55447D.toInt())
+            }
+            view.elevation = 0f
+            view.minimumHeight = 44
+            view.setPadding(10, 8, 10, 8)
+        } else if (view is EditText) {
+            view.setTextColor(0xFFF5F2FF.toInt())
+            view.setHintTextColor(0xFF89839F.toInt())
+            view.setPadding(16, 12, 16, 12)
+            view.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF111222.toInt())
+                cornerRadius = 16f
+                setStroke(1, 0xFF302A49.toInt())
+            }
+        }
+        if (view is ViewGroup) {
+            for (i in 0 until view.childCount) styleNativeControls(view.getChildAt(i))
+        }
     }
 
     private fun isFavorite(tone: Tone): Boolean = favorites.getBoolean("favorite_" + tone.id, false)
