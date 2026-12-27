@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/appdeploy-gmail-premium-integration
+      - feature/android-ui-match-appdeploy-live
   workflow_dispatch:
 
 permissions:
