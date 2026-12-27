@@ -100,7 +100,11 @@ class MainActivity : Activity() {
         setActions.addView(Button(this).apply { text = "Set for a contact"; setOnClickListener { selectedTone?.let { saveTone(it, false) }; startContactPicker() } })
         page.addView(setActions)
         page.addView(TextView(this).apply { text = "SMART RINGTONE MODES"; textSize = 16f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
-        listOf("Random mode","Sequential mode","Contact mode").forEach { mode -> page.addView(TextView(this).apply { text = "✦  " + mode + "     ₹15"; textSize = 13f; setTextColor(-1); setPadding(14,15,14,15); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 16f } }) }
+        val smartModes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        smartModes.addView(Button(this).apply { text = "✦ Random mode"; setOnClickListener { chooseAndSet(tones.random()) } })
+        smartModes.addView(Button(this).apply { text = "⇢ Sequential mode"; setOnClickListener { val tone = tones[sequentialIndex % tones.size]; sequentialIndex++; chooseAndSet(tone) } })
+        smartModes.addView(Button(this).apply { text = "♙ Contact mode"; setOnClickListener { selectedTone?.let { saveTone(it, false) }; startContactPicker() } })
+        page.addView(smartModes)
         page.addView(TextView(this).apply { text = "ALL MODES BUNDLE\n₹15 / month • 30 days\nUnlock Random, Sequential and Contact modes together."; textSize = 15f; setTextColor(-1); setPadding(16,18,16,18); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 20f } })
         showTones(tones)
         root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
