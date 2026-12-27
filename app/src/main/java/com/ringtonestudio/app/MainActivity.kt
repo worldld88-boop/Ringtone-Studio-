@@ -128,7 +128,8 @@ class MainActivity : Activity() {
     }
     private fun filterTones() {
         val query = searchBox.text.toString().trim().lowercase()
-        showTones(if (query.isEmpty()) tones else tones.filter {
+        val source = if (showingSavedOnly) tones.filter { isFavorite(it) } else tones
+        showTones(if (query.isEmpty()) source else source.filter {
             it.title.lowercase().contains(query) || it.category.lowercase().contains(query)
         })
     }
@@ -160,6 +161,15 @@ class MainActivity : Activity() {
                 text = "Set"
                 setOnClickListener { chooseAndSet(tone) }
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            actions.addView(Button(this).apply {
+                text = if (isFavorite(tone)) "♥" else "♡"
+                setOnClickListener {
+                    val nowSaved = !isFavorite(tone)
+                    favorites.edit().putBoolean("favorite_" + tone.id, nowSaved).apply()
+                    text = if (nowSaved) "♥" else "♡"
+                    if (showingSavedOnly && !nowSaved) showTones(tones.filter { isFavorite(it) })
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.55f))
             card.addView(actions)
             toneList.addView(card, LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
