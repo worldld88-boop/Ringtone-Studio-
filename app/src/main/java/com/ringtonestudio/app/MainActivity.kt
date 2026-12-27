@@ -22,6 +22,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.HorizontalScrollView
 import android.widget.TextView
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.widget.ImageView
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -32,6 +36,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 class MainActivity : Activity() {
+    private lateinit var webView: WebView
+    private var uploadCallback: android.webkit.ValueCallback<Array<Uri>>? = null
+    private val filePickerRequest = 4107
     private lateinit var status: TextView
     private lateinit var toneList: LinearLayout
     private lateinit var searchBox: EditText
@@ -58,7 +65,65 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        renderHome()
+        openLiveApp()
+    }
+
+    private fun openLiveApp() {
+        window.statusBarColor = android.graphics.Color.rgb(11, 8, 32)
+        window.navigationBarColor = android.graphics.Color.rgb(11, 8, 32)
+        webView = WebView(this).apply {
+            setBackgroundColor(android.graphics.Color.rgb(11, 8, 32))
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.setSupportMultipleWindows(false)
+            settings.userAgentString = settings.userAgentString + " RingtoneStudioAndroid"
+            webViewClient = WebViewClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: android.webkit.ValueCallback<Array<Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    uploadCallback?.onReceiveValue(null)
+                    uploadCallback = filePathCallback
+                    val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("audio/*", "image/*"))
+                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+                    }
+                    return try {
+                        startActivityForResult(Intent.createChooser(intent, "Choose a file"), filePickerRequest)
+                        true
+                    } catch (_: Exception) {
+                        uploadCallback = null
+                        false
+                    }
+                }
+            }
+        }
+        setContentView(webView)
+        webView.loadUrl("https://ringtone-studio-l0laky.v2.appdeploy.ai/")
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == filePickerRequest) {
+            val result = if (resultCode == RESULT_OK) data?.data?.let { arrayOf(it) } else null
+            uploadCallback?.onReceiveValue(result)
+            uploadCallback = null
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onBackPressed() {
+        if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
+        else super.onBackPressed()
     }
 
     private fun renderHome() {
@@ -569,6 +634,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (::webView.isInitialized) webView.destroy()
         audioTrack?.let {
             try { it.stop() } catch (_: Exception) {}
             it.release()
