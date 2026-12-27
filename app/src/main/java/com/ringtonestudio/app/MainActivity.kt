@@ -93,7 +93,7 @@ class MainActivity : Activity() {
         page.addView(TextView(this).apply { text = "SET YOUR SOUND"; textSize = 16f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
         val setActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12,10,12,10); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 18f } }
         listOf("Phone ringtone" to RingtoneManager.TYPE_RINGTONE, "Notification sound" to RingtoneManager.TYPE_NOTIFICATION, "Alarm sound" to RingtoneManager.TYPE_ALARM).forEach { (name, type) -> setActions.addView(Button(this).apply { text = "Set as $name"; setOnClickListener { selectedTone?.let { saveToneForType(it, type) } ?: run { status.text = "Select a tone from the list first." } } }) }
-        setActions.addView(Button(this).apply { text = "Set for a contact"; setOnClickListener { startContactPicker() } })
+        setActions.addView(Button(this).apply { text = "Set for a contact"; setOnClickListener { selectedTone?.let { saveTone(it, false) }; startContactPicker() } })
         page.addView(setActions)
         page.addView(TextView(this).apply { text = "SMART RINGTONE MODES"; textSize = 16f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
         listOf("Random mode","Sequential mode","Contact mode").forEach { mode -> page.addView(TextView(this).apply { text = "✦  " + mode + "     ₹15"; textSize = 13f; setTextColor(-1); setPadding(14,15,14,15); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 16f } }) }
@@ -299,9 +299,9 @@ class MainActivity : Activity() {
                 put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     put(MediaStore.MediaColumns.RELATIVE_PATH, "Ringtones/Ringtone Studio")
-                    put(MediaStore.Audio.Media.IS_RINGTONE, 1)
-                    put(MediaStore.Audio.Media.IS_NOTIFICATION, 0)
-                    put(MediaStore.Audio.Media.IS_ALARM, 0)
+                    put(MediaStore.Audio.Media.IS_RINGTONE, if (pendingRingtoneType == RingtoneManager.TYPE_RINGTONE) 1 else 0)
+                    put(MediaStore.Audio.Media.IS_NOTIFICATION, if (pendingRingtoneType == RingtoneManager.TYPE_NOTIFICATION) 1 else 0)
+                    put(MediaStore.Audio.Media.IS_ALARM, if (pendingRingtoneType == RingtoneManager.TYPE_ALARM) 1 else 0)
                 }
             }
             val uri = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
@@ -343,6 +343,8 @@ class MainActivity : Activity() {
     }
 
     private fun chooseAndSet(tone: Tone) {
+        selectedTone = tone
+        pendingRingtoneType = RingtoneManager.TYPE_RINGTONE
         status.text = "Preparing ${tone.title}…"
         saveTone(tone, true)
     }
@@ -370,8 +372,8 @@ class MainActivity : Activity() {
             if (Settings.System.canWrite(this)) {
                 pendingSetUri = null
                 try {
-                    RingtoneManager.setActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE, uri)
-                    status.text = "Phone ringtone successfully set."
+                    RingtoneManager.setActualDefaultRingtoneUri(this, pendingRingtoneType, uri)
+                    status.text = "System sound successfully set."
                 } catch (_: Exception) {
                     status.text = "The phone did not allow this ringtone change."
                 }
