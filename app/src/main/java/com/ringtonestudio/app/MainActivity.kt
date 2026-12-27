@@ -69,9 +69,21 @@ class MainActivity : Activity() {
     }
 
     private fun openLiveApp() {
+        // Keep the web content below Android's system bars. Android 15+
+        // enforces edge-to-edge for targetSdk 35 unless the app opts out.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.setDecorFitsSystemWindows(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = 0
+        }
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = 0
         window.statusBarColor = android.graphics.Color.rgb(11, 8, 32)
         window.navigationBarColor = android.graphics.Color.rgb(11, 8, 32)
+        window.setFlags(0, android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN)
         webView = WebView(this).apply {
+            fitsSystemWindows = true
             setBackgroundColor(android.graphics.Color.rgb(11, 8, 32))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
