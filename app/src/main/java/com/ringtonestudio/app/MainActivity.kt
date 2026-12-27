@@ -47,173 +47,53 @@ class MainActivity : Activity() {
     }
 
     private fun renderHome() {
-        val gold = 0xFFFFC857.toInt()
-        val muted = 0xFFADB7CA.toInt()
-        val panel = 0xFF1B2231.toInt()
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(20, 24, 20, 20)
-            setBackgroundColor(0xFF0D111B.toInt())
-        }
+        val bg = 0xFF0B0820.toInt()
+        val panel = 0xFF1B1640.toInt()
+        val accent = 0xFF8A5CFF.toInt()
+        val muted = 0xFFB8B1D7.toInt()
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(16, 14, 16, 12) }
+        header.addView(TextView(this).apply { text = "◉"; textSize = 25f; setTextColor(-1); gravity = Gravity.CENTER; background = android.graphics.drawable.GradientDrawable().apply { setColor(accent); cornerRadius = 30f } }, LinearLayout.LayoutParams(42,42))
+        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(10,0,0,0); addView(TextView(this).apply { text = "RINGTONE STUDIO"; textSize = 14f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }); addView(TextView(this).apply { text = "MAKE IT FEEL YOURS"; textSize = 8f; setTextColor(muted) }) }
+        header.addView(brand, LinearLayout.LayoutParams(0,-2,1f))
+        header.addView(Button(this).apply { text = "⚙"; setOnClickListener { status.text = "Settings" } })
+        root.addView(header)
         val scroll = ScrollView(this)
-        scroll.isFillViewport = true
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(16,10,16,18) }
         scroll.addView(page)
-
-        page.addView(TextView(this).apply {
-            text = "YOUR SOUND  •  YOUR STYLE"
-            textSize = 12f
-            letterSpacing = 0.16f
-            setTextColor(gold)
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        page.addView(TextView(this).apply {
-            text = "Ringtone Studio"
-            textSize = 30f
-            setTextColor(0xFFFFFFFF.toInt())
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 7, 0, 2)
-        })
-        page.addView(TextView(this).apply {
-            text = "Make every call sound like you."
-            textSize = 14f
-            setTextColor(muted)
-            setPadding(0, 0, 0, 18)
-        })
-
-        val hero = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(18, 18, 18, 18)
-            setBackgroundColor(panel)
-        }
-        hero.addView(TextView(this).apply {
-            text = "MY FAVORITE RINGTONE"
-            textSize = 11f
-            letterSpacing = 0.12f
-            setTextColor(gold)
-            typeface = Typeface.DEFAULT_BOLD
-        })
-        val heroTitle = TextView(this).apply {
-            text = selectedTone?.title ?: "Choose your favorite sound"
-            textSize = 22f
-            setTextColor(0xFFFFFFFF.toInt())
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 10, 0, 3)
-        }
-        hero.addView(heroTitle)
-        hero.addView(TextView(this).apply {
-            text = selectedTone?.let { "00:08  •  WAV Audio  •  ${it.category}" } ?: "00:08  •  WAV Audio"
-            textSize = 13f
-            setTextColor(muted)
-        })
-        val heroPlay = Button(this).apply {
-            text = "▶  PREVIEW SELECTED"
-            setOnClickListener { preview(selectedTone ?: tones.first()) }
-        }
-        hero.addView(heroPlay)
-        page.addView(hero, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = 16 })
-
-        page.addView(TextView(this).apply {
-            text = "SET RINGTONE DIRECTLY"
-            textSize = 12f
-            letterSpacing = 0.12f
-            setTextColor(gold)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 4, 0, 10)
-        })
-        val destinations = listOf("Phone Ringtone", "Notification", "Alarm Tone", "Contact Tone")
-        destinations.forEach { destination ->
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(14, 12, 10, 12)
-                setBackgroundColor(panel)
-            }
-            item.addView(TextView(this).apply {
-                text = destination
-                textSize = 15f
-                setTextColor(0xFFFFFFFF.toInt())
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            item.addView(Button(this).apply {
-                text = "SET"
-                setOnClickListener {
-                    status.text = when (destination) {
-                        "Phone Ringtone" -> "Choose a tone below, then tap Set to make it your phone ringtone."
-                        "Notification" -> "Notification tone selection will be enabled in the next update."
-                        "Alarm Tone" -> "Alarm tone selection will be enabled in the next update."
-                        else -> "Choose a contact-specific ringtone in the next update."
-                    }
-                }
-            })
-            page.addView(item, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 7 })
-        }
-
-        val premium = Button(this).apply {
-            text = "PREMIUM  •  ₹15 / MONTH"
-            setOnClickListener {
-                status.text = "Premium plan: ₹15/month. Checkout is not connected yet."
-            }
-        }
-        page.addView(premium, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = 10; bottomMargin = 8 })
-
-        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("RANDOM", "NEXT", "CONTACT").forEach { label ->
-            modes.addView(Button(this).apply {
-                text = label
-                setOnClickListener {
-                    when (label) {
-                        "RANDOM" -> chooseAndSet(tones[Random.nextInt(tones.size)])
-                        "NEXT" -> {
-                            val tone = tones[sequentialIndex % tones.size]
-                            sequentialIndex++
-                            chooseAndSet(tone)
-                        }
-                        else -> status.text = "Contact-specific ringtone assignment is not enabled yet."
-                    }
-                }
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        page.addView(modes)
-
-        searchBox = EditText(this).apply {
-            hint = "Search ringtone or category"
-            setSingleLine(true)
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(muted)
-            setOnEditorActionListener { _, _, _ -> filterTones(); false }
-        }
+        page.addView(TextView(this).apply { text = "YOUR SOUND. YOUR STYLE."; textSize = 10f; setTextColor(0xFFB79CFF.toInt()); typeface = Typeface.DEFAULT_BOLD })
+        val hero = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(18,18,18,18); background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF33206C.toInt(),0xFF172A68.toInt())).apply { cornerRadius = 28f; setStroke(1,0xFF55408D.toInt()) } }
+        hero.addView(TextView(this).apply { text = "Set the tone\nfor every moment."; textSize = 24f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD })
+        hero.addView(TextView(this).apply { text = "Discover sounds, create your own ringtone, and shape the way your phone feels."; textSize = 12f; setTextColor(muted); setPadding(0,8,0,12) })
+        hero.addView(Button(this).apply { text = "♫  Explore sounds  ›"; setOnClickListener { searchBox.requestFocus() } })
+        hero.addView(TextView(this).apply { text = "▂▅▇▅▃▆▂"; textSize = 28f; setTextColor(0xFF9A8BFF.toInt()); gravity = Gravity.RIGHT })
+        page.addView(hero, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = 12 })
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(8,14,8,14); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 20f } }
+        listOf("12\nDEMO TONES","0\nFAVORITES","3\nSMART MODES").forEach { t -> stats.addView(TextView(this).apply { text = t; textSize = 11f; gravity = Gravity.CENTER; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD }, LinearLayout.LayoutParams(0,-2,1f)) }
+        page.addView(stats)
+        page.addView(TextView(this).apply { text = "CREATE YOUR SOUND\nRingtone editor"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,10) })
+        val editor = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(18,22,18,22); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 22f } }
+        editor.addView(TextView(this).apply { text = "⇧\nChoose audio from your phone\nMP3, WAV, M4A and supported audio files"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(muted) })
+        editor.addView(Button(this).apply { text = "Browse files"; setOnClickListener { status.text = "Audio import picker is not connected yet." } })
+        page.addView(editor)
+        page.addView(TextView(this).apply { text = "FIND YOUR FREQUENCY\nSound library"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
+        searchBox = EditText(this).apply { hint = "Search sounds..."; setSingleLine(true); setTextColor(-1); setHintTextColor(muted); setBackgroundColor(panel) }
         page.addView(searchBox)
-        page.addView(Button(this).apply {
-            text = "SEARCH"
-            setOnClickListener { filterTones() }
-        })
-
-        status = TextView(this).apply {
-            text = "Browse 120 original ringtone patterns below."
-            textSize = 13f
-            setTextColor(gold)
-            setPadding(0, 12, 0, 10)
-        }
+        page.addView(Button(this).apply { text = "Search"; setOnClickListener { filterTones() } })
+        status = TextView(this).apply { text = "FEATURED SOUNDS  •  120 TONES"; textSize = 10f; setTextColor(0xFFB79CFF.toInt()); setPadding(0,12,0,8) }
         page.addView(status)
-        page.addView(TextView(this).apply {
-            text = "BROWSE RINGTONES"
-            textSize = 12f
-            letterSpacing = 0.12f
-            setTextColor(gold)
-            typeface = Typeface.DEFAULT_BOLD
-            setPadding(0, 0, 0, 8)
-        })
         toneList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(toneList)
-        setContentView(scroll)
+        page.addView(TextView(this).apply { text = "SMART RINGTONE MODES"; textSize = 16f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
+        listOf("Random mode","Sequential mode","Contact mode").forEach { mode -> page.addView(TextView(this).apply { text = "✦  " + mode + "     ₹15"; textSize = 13f; setTextColor(-1); setPadding(14,15,14,15); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 16f } }) }
+        page.addView(TextView(this).apply { text = "ALL MODES BUNDLE\n₹15 / month • 30 days\nUnlock Random, Sequential and Contact modes together."; textSize = 15f; setTextColor(-1); setPadding(16,18,16,18); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 20f } })
         showTones(tones)
+        root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
+        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(4,8,4,8); setBackgroundColor(0xFF0D0A24.toInt()) }
+        listOf("♫\nDiscover","✂\nEditor","☷\nLibrary","♡\nSaved").forEach { item -> nav.addView(TextView(this).apply { text = item; gravity = Gravity.CENTER; textSize = 10f; setTextColor(0xFFB79CFF.toInt()) }, LinearLayout.LayoutParams(0,48,1f)) }
+        root.addView(nav)
+        setContentView(root)
     }
-
     private fun filterTones() {
         val query = searchBox.text.toString().trim().lowercase()
         showTones(if (query.isEmpty()) tones else tones.filter {
