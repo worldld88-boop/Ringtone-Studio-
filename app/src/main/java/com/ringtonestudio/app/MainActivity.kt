@@ -683,34 +683,59 @@ class MainActivity : Activity() {
     private fun assignContactTone(contactUri: Uri) {
         val toneUri = lastSavedUri
         if (toneUri == null) {
-            status.text = "Save or import a ringtone first, then choose a contact."
+            status.text = "Choose or save an audio file before assigning a contact ringtone."
             return
         }
         try {
-            contentResolver.query(contactUri, arrayOf(ContactsContract.Contacts._ID), null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val contactId = cursor.getLong(0)
-                    val values = ContentValues().apply {
-                        put(ContactsContract.Contacts.CUSTOM_RINGTONE, toneUri.toString())
-                    }
-                    val changed = contentResolver.update(
-                        ContactsContract.Contacts.CONTENT_URI, values,
-                        "${ContactsContract.Contacts._ID}=?", arrayOf(contactId.toString())
-                    )
-                    status.text = if (changed > 0) "Contact ringtone assigned." else "Could not update this contact."
+            val projection = arrayOf(
+                ContactsContract.Contacts._ID,
+                ContactsContract.Contacts.DISPLAY_NAME
+            )
+            val cursor = contentResolver.query(contactUri, projection, null, null, null)
+                ?: throw IllegalStateException("Could not read the selected contact")
+            cursor.use {
+                if (!it.moveToFirst()) {
+                    status.text = "The selected contact could not be found."
+                    return
+                }
+                val contactId = it.getLong(it.getColumnIndexOrThrow(ContactsContract.Contacts._ID))
+                val nameIndex = it.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
+                val contactName = if (nameIndex >= 0) it.getString(nameIndex) else null
+                val displayName = contactName?.takeIf { name -> name.isNotBlank() } ?: "selected contact"
+                val values = ContentValues().apply {
+                    put(ContactsContract.Contacts.CUSTOM_RINGTONE, toneUri.toString())
+                }
+                val changed = contentResolver.update(
+                    ContactsContract.Contacts.CONTENT_URI,
+                    values,
+                    "${ContactsContract.Contacts._ID}=?",
+                    arrayOf(contactId.toString())
+                )
+                status.text = if (changed > 0) {
+                    "Ringtone assigned to $displayName."
+                } else {
+                    "Could not assign a ringtone to $displayName. Check contact permissions and try again."
                 }
             }
+        } catch (e: SecurityException) {
+            status.text = "Contacts permission is required to assign a contact ringtone."
         } catch (e: Exception) {
-            status.text = "Contact ringtone failed: ${e.message}"
+            status.text = "Contact ringtone failed: ${e.message ?: "please try again"}"
+        } finally {
+            pendingContactUri = null
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 4103 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            pendingContactUri?.let { assignContactTone(it) }
-        } else if (requestCode == 4103) {
-            status.text = "Contacts permission was not granted."
+        if (requestCode == 4103) {
+            val contactUri = pendingContactUri
+            pendingContactUri = null
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED && contactUri != null) {
+                assignContactTone(contactUri)
+            } else {
+                status.text = "Contacts permission was denied. No contact ringtone was changed."
+            }
         }
     }
 
