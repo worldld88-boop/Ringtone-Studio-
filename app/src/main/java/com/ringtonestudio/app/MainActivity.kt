@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             settings.cacheMode = WebSettings.LOAD_DEFAULT
             // Render the Live site at the device's actual CSS viewport width,
             // rather than scaling a desktop-sized page down to phone width.
-            settings.useWideViewPort = true
+            settings.useWideViewPort = false
             settings.loadWithOverviewMode = false
             settings.textZoom = 100
             settings.javaScriptCanOpenWindowsAutomatically = true
