@@ -201,74 +201,7 @@ class MainActivity : Activity() {
           `;
           document.head.appendChild(style);
 
-          // APK-only original musical preview for catalog items without a linked audio file.
-          // This is a generated ringtone-style melody, not the catalog's original recording.
-          var rsAudioContext = null;
-          var rsActiveNodes = [];
-          var rsPreviewTimer = null;
-          function rsStopPreview() {
-            if (rsPreviewTimer) { clearTimeout(rsPreviewTimer); rsPreviewTimer = null; }
-            rsActiveNodes.forEach(function(node) { try { node.stop(); } catch (_) {} });
-            rsActiveNodes = [];
-          }
-          function rsPlayPreview(index, button) {
-            try {
-              var AudioCtx = window.AudioContext || window.webkitAudioContext;
-              if (!AudioCtx) return;
-              rsStopPreview();
-              rsAudioContext = rsAudioContext || new AudioCtx();
-              var ctx = rsAudioContext;
-              var startAt = ctx.currentTime + 0.06;
-              var scale = [0,2,4,7,9,7,4,2, 0,4,7,11,9,7,4,2];
-              var root = 220 + ((index * 19) % 110);
-              var beat = 0.27;
-              function note(freq, at, duration, volume, type) {
-                var osc = ctx.createOscillator();
-                var gain = ctx.createGain();
-                osc.type = type || 'triangle';
-                osc.frequency.setValueAtTime(freq, at);
-                gain.gain.setValueAtTime(0.0001, at);
-                gain.gain.linearRampToValueAtTime(volume, at + 0.025);
-                gain.gain.setValueAtTime(volume, at + duration * 0.68);
-                gain.gain.exponentialRampToValueAtTime(0.0001, at + duration);
-                osc.connect(gain); gain.connect(ctx.destination);
-                osc.start(at); osc.stop(at + duration + 0.02);
-                rsActiveNodes.push(osc);
-              }
-              for (var n=0; n<scale.length; n++) {
-                var t=startAt+n*beat;
-                var hz=root*Math.pow(2,scale[(n+index)%scale.length]/12);
-                note(hz,t,beat*0.88,0.10,'triangle');
-                if (n%4===0) note(root/2,t,beat*1.65,0.045,'sine');
-              }
-              if (ctx.state === 'suspended') ctx.resume();
-              if (button) button.setAttribute('aria-label','Playing generated melody preview');
-              rsPreviewTimer = setTimeout(rsStopPreview, scale.length*beat*1000+300);
-            } catch (_) {}
-          }
-          document.addEventListener('visibilitychange', function() { if (document.hidden) rsStopPreview(); });
-          window.addEventListener('pagehide', rsStopPreview);
-          window.addEventListener('beforeunload', rsStopPreview);
-          // Capture Play controls across varying catalog row markup, but leave real audio/video controls alone.
-          document.addEventListener('click', function(ev) {
-            var btn = ev.target && ev.target.closest ? ev.target.closest('button,[role="button"],a') : null;
-            if (!btn) return;
-            var label = ((btn.getAttribute('aria-label') || '') + ' ' + (btn.getAttribute('title') || '') + ' ' + (btn.textContent || '')).trim().toLowerCase();
-            if (/pause|stop/.test(label)) { rsStopPreview(); return; }
-            if (!(/play|▶|►|♫/.test(label))) return;
-            // Starting any catalog item should stop a previous generated preview first.
-            // If this row has real media, let the page's native player handle the click.
-            rsStopPreview();
-            var row = btn.closest('.tone-row,.sound-row,.sound-item,.track-row,[data-tone],li,article') || btn.parentElement;
-            if (!row) return;
-            var media = row.querySelector('audio,video');
-            if (media && (media.currentSrc || media.src || media.querySelector('source'))) return;
-            ev.preventDefault();
-            ev.stopPropagation();
-            ev.stopImmediatePropagation();
-            var all = Array.prototype.slice.call(document.querySelectorAll('button,[role="button"],a'));
-            rsPlayPreview(Math.max(1,all.indexOf(btn)+1),btn);
-          }, true);
+          // Do not synthesize substitute audio for catalog tracks. Playback must use the page's actual media source.
           function rsHideInstallPrompt() {
             Array.prototype.forEach.call(document.querySelectorAll('body *'), function(el) {
               if (el.children.length > 3) return;
