@@ -12,6 +12,8 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
+import android.provider.ContactsContract
+import android.content.pm.PackageManager
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
@@ -32,6 +34,10 @@ class MainActivity : Activity() {
     private var selectedTone: Tone? = null
     private var sequentialIndex = 0
     private var pendingSetUri: Uri? = null
+    private var lastSavedUri: Uri? = null
+    private var pendingContactUri: Uri? = null
+    private var pendingAudioUri: Uri? = null
+    private var pendingRingtoneType: Int = RingtoneManager.TYPE_RINGTONE
 
     data class Tone(val id: Int, val title: String, val category: String, val firstHz: Int, val secondHz: Int)
 
@@ -74,7 +80,7 @@ class MainActivity : Activity() {
         page.addView(TextView(this).apply { text = "CREATE YOUR SOUND\nRingtone editor"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,10) })
         val editor = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(18,22,18,22); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 22f } }
         editor.addView(TextView(this).apply { text = "⇧\nChoose audio from your phone\nMP3, WAV, M4A and supported audio files"; textSize = 13f; gravity = Gravity.CENTER; setTextColor(muted) })
-        editor.addView(Button(this).apply { text = "Browse files"; setOnClickListener { status.text = "Audio import picker is not connected yet." } })
+        editor.addView(Button(this).apply { text = "Browse files"; setOnClickListener { openAudioPicker() } })
         page.addView(editor)
         page.addView(TextView(this).apply { text = "FIND YOUR FREQUENCY\nSound library"; textSize = 18f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
         searchBox = EditText(this).apply { hint = "Search sounds..."; setSingleLine(true); setTextColor(-1); setHintTextColor(muted); setBackgroundColor(panel) }
@@ -84,6 +90,11 @@ class MainActivity : Activity() {
         page.addView(status)
         toneList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.addView(toneList)
+        page.addView(TextView(this).apply { text = "SET YOUR SOUND"; textSize = 16f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
+        val setActions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(12,10,12,10); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 18f } }
+        listOf("Phone ringtone" to RingtoneManager.TYPE_RINGTONE, "Notification sound" to RingtoneManager.TYPE_NOTIFICATION, "Alarm sound" to RingtoneManager.TYPE_ALARM).forEach { (name, type) -> setActions.addView(Button(this).apply { text = "Set as $name"; setOnClickListener { selectedTone?.let { saveToneForType(it, type) } ?: run { status.text = "Select a tone from the list first." } } }) }
+        setActions.addView(Button(this).apply { text = "Set for a contact"; setOnClickListener { startContactPicker() } })
+        page.addView(setActions)
         page.addView(TextView(this).apply { text = "SMART RINGTONE MODES"; textSize = 16f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
         listOf("Random mode","Sequential mode","Contact mode").forEach { mode -> page.addView(TextView(this).apply { text = "✦  " + mode + "     ₹15"; textSize = 13f; setTextColor(-1); setPadding(14,15,14,15); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 16f } }) }
         page.addView(TextView(this).apply { text = "ALL MODES BUNDLE\n₹15 / month • 30 days\nUnlock Random, Sequential and Contact modes together."; textSize = 15f; setTextColor(-1); setPadding(16,18,16,18); background = android.graphics.drawable.GradientDrawable().apply { setColor(panel); cornerRadius = 20f } })
@@ -211,7 +222,7 @@ class MainActivity : Activity() {
                     out.write((s.toInt() shr 8) and 0xFF)
                 }
             } ?: throw IllegalStateException("Could not write ringtone file")
-            if (setAsDefault) setDefaultRingtone(uri) else status.text = "${tone.title} saved in Ringtones/Ringtone Studio."
+            lastSavedUri = uri\n            if (setAsDefault) setDefaultRingtone(uri) else status.text = "${tone.title} saved in Ringtones/Ringtone Studio."
         } catch (e: Exception) {
             status.text = "Save failed: ${e.message ?: "unknown error"}"
         }
