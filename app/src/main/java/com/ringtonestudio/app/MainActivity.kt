@@ -1,7 +1,7 @@
 package com.ringtonestudio.app
 
 import android.app.Activity
-import android.appริงtone.RingtoneManager
+import android.media.RingtoneManager
 import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
