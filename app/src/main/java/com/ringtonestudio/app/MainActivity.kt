@@ -154,6 +154,40 @@ class MainActivity : Activity() {
             .admin-preview .approval-item .saved-download { display:inline-flex !important; align-items:center !important; gap:8px !important; min-height:42px !important; padding:8px 12px !important; }
             .admin-preview .approval-actions { display:grid !important; grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:10px !important; width:100% !important; }
             .admin-preview .approval-actions button { min-width:0 !important; min-height:46px !important; width:100% !important; white-space:normal !important; }
+            /* Mobile layout pass: preserve the Live site's visual language while making controls thumb-friendly. */
+            .topbar { min-height:72px !important; height:auto !important; padding-left:16px !important; padding-right:16px !important; gap:10px !important; }
+            .brand { min-width:0 !important; flex:1 1 auto !important; gap:9px !important; }
+            .brand strong { font-size:clamp(13px,4vw,16px) !important; letter-spacing:.5px !important; white-space:nowrap !important; }
+            .brand small { font-size:8px !important; letter-spacing:1px !important; }
+            .icon-btn { flex:0 0 42px !important; width:42px !important; height:42px !important; }
+            main { padding-left:14px !important; padding-right:14px !important; }
+            .hero { padding:28px 18px 30px !important; min-height:0 !important; }
+            .hero h1 { font-size:clamp(30px,8vw,40px) !important; line-height:1.08 !important; letter-spacing:-1px !important; }
+            .hero p { font-size:14px !important; }
+            .primary-btn, .bundle-btn, .save-clip-btn, .upload-zone { min-height:48px !important; }
+            .upload-zone { padding:18px 12px !important; }
+            .tone-row { display:grid !important; grid-template-columns:46px minmax(0,1fr) 44px !important; grid-template-areas:'play info favorite' 'wave info favorite' !important; gap:8px 12px !important; padding:14px 8px !important; min-height:88px !important; }
+            .tone-play { grid-area:play !important; width:44px !important; height:44px !important; border-radius:13px !important; }
+            .tone-wave { grid-area:wave !important; width:44px !important; }
+            .tone-info { grid-area:info !important; width:100% !important; }
+            .tone-info strong { font-size:14px !important; line-height:1.35 !important; white-space:normal !important; overflow-wrap:anywhere !important; }
+            .tone-info small { font-size:11px !important; line-height:1.4 !important; }
+            .tone-length { display:none !important; }
+            .favorite-btn { grid-area:favorite !important; width:44px !important; height:44px !important; display:grid !important; place-items:center !important; border:1px solid #8e78ff44 !important; border-radius:12px !important; font-size:18px !important; }
+            .category { min-height:38px !important; padding:9px 14px !important; font-size:11px !important; }
+            .search-box { min-height:50px !important; }
+            .search-box input { font-size:15px !important; }
+            .set-grid { gap:10px !important; }
+            .set-item { min-height:112px !important; padding:15px !important; }
+            .set-item strong { font-size:13px !important; line-height:1.3 !important; }
+            .set-item small { font-size:11px !important; line-height:1.4 !important; }
+            .bottom-nav { min-height:68px !important; }
+            @media (max-width:360px) {
+              .tone-row { grid-template-columns:42px minmax(0,1fr) 40px !important; gap:7px !important; }
+              .tone-play,.favorite-btn { width:40px !important; height:40px !important; }
+              .brand strong { font-size:12px !important; }
+              .set-grid { grid-template-columns:1fr !important; }
+            }
             #rs-payment-image-viewer { position:fixed; inset:0; z-index:2147483647; background:#080615; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom); box-sizing:border-box; }
             #rs-payment-image-viewer .rs-viewer-bar { height:54px; flex:0 0 54px; display:flex; align-items:center; gap:14px; color:#fff; font:600 16px sans-serif; }
             #rs-payment-image-viewer button { border:1px solid #55447d; background:#211a3d; color:#fff; border-radius:12px; min-width:76px; min-height:42px; padding:8px 14px; font-size:15px; }
