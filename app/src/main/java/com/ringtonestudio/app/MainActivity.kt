@@ -764,9 +764,13 @@ class MainActivity : Activity() {
                     status.text = "Playing selected audio preview."
                 }
                 setOnCompletionListener { player ->
+                    try { player.release() } catch (_: Exception) {}
+                    if (importedPlayer === player) importedPlayer = null
                     status.text = "Audio preview finished."
                 }
-                setOnErrorListener { _, _, _ ->
+                setOnErrorListener { player, _, _ ->
+                    try { player.reset(); player.release() } catch (_: Exception) {}
+                    if (importedPlayer === player) importedPlayer = null
                     status.text = "Could not preview this audio format."
                     true
                 }
