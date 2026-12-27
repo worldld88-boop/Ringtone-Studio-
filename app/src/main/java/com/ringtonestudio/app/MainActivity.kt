@@ -153,7 +153,49 @@ class MainActivity : Activity() {
             })
             page.addView(paymentCard, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin = 10 })
         }
-        page.addView(TextView(this).apply { text = "Payment approval and 30-day Premium activation will be enabled after the secure Creator Panel verification service is connected. Do not share your UPI PIN or OTP."; textSize = 11f; setTextColor(muted); setPadding(12,10,12,16) })
+        page.addView(TextView(this).apply { text = "PAYMENT REQUEST"; textSize = 16f; setTextColor(-1); typeface = Typeface.DEFAULT_BOLD; setPadding(0,18,0,8) })
+        page.addView(TextView(this).apply { text = "After paying ₹15 using either QR above, enter the 12-digit UTR/reference number. Your request remains pending until the owner verifies the payment."; textSize = 12f; setTextColor(muted); setPadding(0,0,0,10) })
+        val utrInput = EditText(this).apply {
+            hint = "12-digit UTR / transaction reference"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(12))
+            setTextColor(-1)
+            setHintTextColor(muted)
+            setBackgroundColor(panel)
+        }
+        page.addView(utrInput)
+        var selectedQrOption = 2
+        val qrChoiceRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        qrChoiceRow.addView(Button(this).apply { text = "Paid using QR 1"; setOnClickListener { selectedQrOption = 2; status.text = "QR option 1 selected." } }, LinearLayout.LayoutParams(0,-2,1f))
+        qrChoiceRow.addView(Button(this).apply { text = "Paid using QR 2"; setOnClickListener { selectedQrOption = 3; status.text = "QR option 2 selected." } }, LinearLayout.LayoutParams(0,-2,1f))
+        page.addView(qrChoiceRow)
+        page.addView(Button(this).apply {
+            text = "Submit ₹15 payment request"
+            setOnClickListener {
+                val utr = utrInput.text.toString().trim()
+                if (!utr.matches(Regex("[0-9]{12}"))) {
+                    status.text = "Enter a valid 12-digit UTR number."
+                } else {
+                    val requestId = "RS-" + System.currentTimeMillis().toString()
+                    favorites.edit()
+                        .putString("premium_request_id", requestId)
+                        .putString("premium_request_utr", utr)
+                        .putInt("premium_request_qr", selectedQrOption)
+                        .putLong("premium_request_time", System.currentTimeMillis())
+                        .putString("premium_request_status", "PENDING")
+                        .apply()
+                    status.text = "Request $requestId saved as PENDING on this phone. Premium is not active until owner verification."
+                    utrInput.setText("")
+                }
+            }
+        })
+        page.addView(TextView(this).apply {
+            text = "SECURITY: This build records the request locally only. It does not collect UPI PIN/OTP and does not unlock Premium. To send requests to the Creator Panel and approve them centrally, a private HTTPS backend endpoint must be connected."
+            textSize = 11f
+            setTextColor(muted)
+            setPadding(12,10,12,16)
+        })
         showTones(tones)
         root.addView(scroll, LinearLayout.LayoutParams(-1,0,1f))
         val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(4,8,4,8); setBackgroundColor(0xFF0D0A24.toInt()) }
