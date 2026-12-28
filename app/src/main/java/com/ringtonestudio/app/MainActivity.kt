@@ -664,9 +664,10 @@ class MainActivity : Activity() {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, "${System.currentTimeMillis()}_${finalName}")
                 put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "Ringtones/Ringtone Studio")
-                put(MediaStore.Audio.Media.IS_RINGTONE, 1)
-                put(MediaStore.Audio.Media.IS_NOTIFICATION, 1)
-                put(MediaStore.Audio.Media.IS_ALARM, 1)
+                // Imported audio is not assigned a system role until the user chooses one.
+                put(MediaStore.Audio.Media.IS_RINGTONE, 0)
+                put(MediaStore.Audio.Media.IS_NOTIFICATION, 0)
+                put(MediaStore.Audio.Media.IS_ALARM, 0)
             }
             dest = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("Could not create audio file")
@@ -748,6 +749,7 @@ class MainActivity : Activity() {
                 val nameIndex = it.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME)
                 val contactName = if (nameIndex >= 0) it.getString(nameIndex) else null
                 val displayName = contactName?.takeIf { name -> name.isNotBlank() } ?: "selected contact"
+                markAudioType(toneUri, RingtoneManager.TYPE_RINGTONE)
                 val values = ContentValues().apply {
                     put(ContactsContract.Contacts.CUSTOM_RINGTONE, toneUri.toString())
                 }
@@ -785,6 +787,15 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun markAudioType(uri: Uri, type: Int) {
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.IS_RINGTONE, if (type == RingtoneManager.TYPE_RINGTONE) 1 else 0)
+            put(MediaStore.Audio.Media.IS_NOTIFICATION, if (type == RingtoneManager.TYPE_NOTIFICATION) 1 else 0)
+            put(MediaStore.Audio.Media.IS_ALARM, if (type == RingtoneManager.TYPE_ALARM) 1 else 0)
+        }
+        contentResolver.update(uri, values, null, null)
+    }
+
     private fun setSystemSound(uri: Uri, type: Int) {
         if (!Settings.System.canWrite(this)) {
             pendingSetUri = uri
@@ -794,6 +805,7 @@ class MainActivity : Activity() {
             return
         }
         try {
+            markAudioType(uri, type)
             RingtoneManager.setActualDefaultRingtoneUri(this, type, uri)
             status.text = "System sound updated successfully."
         } catch (e: Exception) {
@@ -868,6 +880,7 @@ class MainActivity : Activity() {
             return
         }
         try {
+            markAudioType(uri, pendingRingtoneType)
             RingtoneManager.setActualDefaultRingtoneUri(this, pendingRingtoneType, uri)
             status.text = "System sound successfully set."
         } catch (e: Exception) {
@@ -881,6 +894,7 @@ class MainActivity : Activity() {
             if (Settings.System.canWrite(this)) {
                 pendingSetUri = null
                 try {
+                    markAudioType(uri, pendingRingtoneType)
                     RingtoneManager.setActualDefaultRingtoneUri(this, pendingRingtoneType, uri)
                     status.text = "System sound successfully set."
                 } catch (_: Exception) {
