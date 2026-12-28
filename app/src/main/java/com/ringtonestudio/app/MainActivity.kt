@@ -150,6 +150,7 @@ class MainActivity : Activity() {
 
     private inner class AndroidRingtoneBridge {
         @JavascriptInterface fun chooseAudio() { runOnUiThread { openAudioPicker() } }
+        @JavascriptInterface fun chooseAndSetRingtone() { runOnUiThread { pendingRingtoneType = RingtoneManager.TYPE_RINGTONE; setRingtoneAfterImport = true; openAudioPicker() } }
         @JavascriptInterface fun previewAudio() { runOnUiThread { previewImportedAudio() } }
         @JavascriptInterface fun stopAudio() { runOnUiThread { stopImportedPreview(); showNativeMessage("Preview stopped.") } }
         @JavascriptInterface fun setRingtone() { runOnUiThread { setImportedSystemSound(RingtoneManager.TYPE_RINGTONE) } }
@@ -644,6 +645,8 @@ class MainActivity : Activity() {
         status.text = "Previewing ${tone.title}."
     }
 
+    private var setRingtoneAfterImport = false
+
     private fun openAudioPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -674,7 +677,13 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
-            4101 -> importAudio(uri)
+            4101 -> {
+                importAudio(uri)
+                if (setRingtoneAfterImport && lastSavedUri != null) {
+                    setRingtoneAfterImport = false
+                    setSystemSound(lastSavedUri!!, RingtoneManager.TYPE_RINGTONE)
+                }
+            }
             4102 -> {
                 pendingContactUri = uri
                 if (checkSelfPermission(android.Manifest.permission.WRITE_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
