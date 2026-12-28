@@ -157,6 +157,17 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setNotification() { runOnUiThread { setImportedSystemSound(RingtoneManager.TYPE_NOTIFICATION) } }
         @JavascriptInterface fun setAlarm() { runOnUiThread { setImportedSystemSound(RingtoneManager.TYPE_ALARM) } }
         @JavascriptInterface fun setContactRingtone() { runOnUiThread { startContactPicker() } }
+        @JavascriptInterface fun checkSystemPermission() { runOnUiThread {
+            if (Settings.System.canWrite(this@MainActivity)) showNativeMessage("Modify system settings permission is allowed.")
+            else { showNativeMessage("Permission required: allow Modify system settings."); startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) }
+        } }
+        @JavascriptInterface fun previewVibration() { runOnUiThread {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) getSystemService(VibratorManager::class.java).defaultVibrator else (getSystemService(VIBRATOR_SERVICE) as Vibrator)
+            if (vibrator.hasVibrator()) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) vibrator.vibrate(VibrationEffect.createOneShot(350, VibrationEffect.DEFAULT_AMPLITUDE)) else vibrator.vibrate(350)
+                showNativeMessage("Vibration test played. No extra runtime prompt is required for Android's normal VIBRATE permission.")
+            } else showNativeMessage("This phone does not report a vibrator.")
+        } }
     }
 
     private fun showNativeMessage(message: String) {
@@ -176,7 +187,7 @@ class MainActivity : Activity() {
         if (!/RingtoneStudioAndroid/i.test(navigator.userAgent) || window.__rsNativePanel) return;
         window.__rsNativePanel = true;
         var box=document.createElement('section'); box.id='rs-native-audio-tools';
-        box.innerHTML='<b>Android Ringtone Tools</b><p>Import your own audio, preview it, then set the phone sound.</p><div class="rs-native-grid"><button data-a="chooseAudio">Import audio</button><button data-a="previewAudio">Preview</button><button data-a="stopAudio">Stop</button><button data-a="setRingtone">Set ringtone</button><button data-a="setNotification">Set notification</button><button data-a="setAlarm">Set alarm</button><button data-a="setContactRingtone" style="grid-column:1/-1">Assign to contact</button></div><small id="rs-native-status"></small>';
+        box.innerHTML='<b>Android Ringtone Tools</b><p>System sound changes require your approval. No setting is changed before permission is granted.</p><div class="rs-native-grid"><button data-a="chooseAudio">Import audio</button><button data-a="previewAudio">Preview</button><button data-a="stopAudio">Stop</button><button data-a="checkSystemPermission">Check / allow system permission</button><button data-a="setRingtone">Set phone ringtone</button><button data-a="setNotification">Set notification sound</button><button data-a="setAlarm">Set alarm sound</button><button data-a="setContactRingtone" style="grid-column:1/-1">Choose contact ringtone</button><button data-a="previewVibration" style="grid-column:1/-1">Test vibration</button></div><small id="rs-native-status"></small><p><b>Modes:</b> Automatic next-call rotation and Family contact groups require additional call/contacts integration; they are not active in this build.</p>';
         var st=document.createElement('style'); st.textContent='#rs-native-audio-tools{margin:18px 0;padding:16px;border:1px solid #6650a5;border-radius:18px;background:#17112f;color:#fff}#rs-native-audio-tools p{font-size:12px;opacity:.8}#rs-native-audio-tools .rs-native-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#rs-native-audio-tools button{min-height:44px;border:1px solid #8068c9;border-radius:12px;background:#302257;color:#fff;font-weight:600;padding:8px}#rs-native-status{display:block;margin-top:8px}'; document.head.appendChild(st);
         var target=document.querySelector('main')||document.body; target.insertBefore(box,target.firstChild);
         box.addEventListener('click',function(e){var b=e.target.closest('button[data-a]');if(!b)return;var a=b.getAttribute('data-a');if(window.RingtoneStudioNative&&typeof window.RingtoneStudioNative[a]==='function')window.RingtoneStudioNative[a]();});
