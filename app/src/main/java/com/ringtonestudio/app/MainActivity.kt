@@ -23,10 +23,12 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.HorizontalScrollView
 import android.widget.TextView
+import android.widget.Toast
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
+import android.webkit.JavascriptInterface
 import android.widget.ImageView
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
