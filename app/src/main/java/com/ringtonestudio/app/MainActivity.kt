@@ -352,14 +352,14 @@ class MainActivity : Activity() {
             .hero p { font-size:14px !important; }
             .primary-btn, .bundle-btn, .save-clip-btn, .upload-zone { min-height:48px !important; }
             .upload-zone { padding:18px 12px !important; }
-            .tone-row { display:grid !important; grid-template-columns:46px minmax(0,1fr) 44px !important; grid-template-areas:'play info favorite' 'wave info favorite' !important; gap:8px 12px !important; padding:14px 8px !important; min-height:88px !important; }
+            .tone-row { display:grid !important; grid-template-columns:46px minmax(0,1fr) 40px 34px !important; grid-template-areas:'play info favorite more' 'wave info favorite more' !important; gap:8px 8px !important; padding:14px 8px !important; min-height:88px !important; }
             .tone-play { grid-area:play !important; width:44px !important; height:44px !important; border-radius:13px !important; }
             .tone-wave { grid-area:wave !important; width:44px !important; }
             .tone-info { grid-area:info !important; width:100% !important; }
             .tone-info strong { font-size:14px !important; line-height:1.35 !important; white-space:normal !important; overflow-wrap:anywhere !important; }
             .tone-info small { font-size:11px !important; line-height:1.4 !important; }
             .tone-length { display:none !important; }
-            .favorite-btn { grid-area:favorite !important; width:44px !important; height:44px !important; display:grid !important; place-items:center !important; border:1px solid #8e78ff44 !important; border-radius:12px !important; font-size:18px !important; }
+            .favorite-btn { grid-area:favorite !important; width:44px !important; height:44px !important; display:grid !important; place-items:center !important; border:1px solid #8e78ff44 !important; border-radius:12px !important; font-size:18px !important; }\n            .tone-more-wrap { grid-area:more !important; align-self:center !important; }\n            .tone-more-btn { width:34px !important; height:40px !important; }\n            .tone-action-menu { right:0 !important; }
             .category { min-height:38px !important; padding:9px 14px !important; font-size:11px !important; }
             .search-box { min-height:50px !important; }
             .search-box input { font-size:15px !important; }
