@@ -88,7 +88,6 @@ class CallRotationReceiver : BroadcastReceiver() {
         val uri = existing ?: resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values) ?: return null
         return try {
             resolver.openOutputStream(uri, "wt")?.use { writeToneWav(it, toneNumber) } ?: return null
-            resolver.update(uri, values, null, null)
             uri
         } catch (_: Exception) {
             if (existing == null) try { resolver.delete(uri, null, null) } catch (_: Exception) {}
