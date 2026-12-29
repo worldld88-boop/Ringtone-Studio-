@@ -10,6 +10,8 @@ Ringtone Studio is an Android app for browsing, previewing, importing, saving an
 - Set phone ringtone, notification sound or alarm sound after Android's required system-settings permission is granted.
 - Choose a contact and assign the saved sound as that contact's ringtone after the user grants Contacts permission.
 - Opt-in random and sequential next-call ringtone rotation: after a missed or completed call, the selected mode prepares the ringtone for the following call.
+- Imported audio files are added to a persistent on-device rotation playlist (up to 100 tracks); Random and Sequential call rotation use those imported tracks when available, falling back to built-in demo tones only when the playlist is empty.
+- Family and Friends contact shortcuts assign the currently imported audio to one contact selected by the user; repeat the action for each contact. Android applies each contact's custom ringtone for that contact's calls.
 - The call-state receiver observes only ringing/off-hook/idle state; it does not read caller numbers or call logs.
 - Premium information screen with two anonymous UPI QR payment choices; the first QR option is intentionally not displayed.
 
