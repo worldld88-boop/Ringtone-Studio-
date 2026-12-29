@@ -115,7 +115,7 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
             settings.mediaPlaybackRequiresUserGesture = true
-            settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.cacheMode = WebSettings.LOAD_NO_CACHE // Always load the latest AppDeploy Live UI, including Settings menu updates.
             // Render the Live site at the device's actual CSS viewport width,
             // rather than scaling a desktop-sized page down to phone width.
             settings.useWideViewPort = false
