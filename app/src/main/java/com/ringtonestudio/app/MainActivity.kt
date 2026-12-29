@@ -197,7 +197,9 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
             return
         }
-        val index = if (mode == "RANDOM") Random.nextInt(tones.size) else 0
+        val playlist = favorites.getString("rotation_playlist", "").orEmpty()
+            .split("\\n").filter { it.isNotBlank() }.mapNotNull { raw -> try { Uri.parse(raw) } catch (_: Exception) { null } }
+        val index = if (mode == "RANDOM" && playlist.isNotEmpty()) Random.nextInt(playlist.size) else 0
         favorites.edit()
             .putString("call_rotation_mode", mode)
             .putInt("call_rotation_index", index)
@@ -205,8 +207,18 @@ class MainActivity : Activity() {
             .remove("pending_call_rotation_mode")
             .apply()
         pendingRingtoneType = RingtoneManager.TYPE_RINGTONE
-        saveTone(tones[index], true)
-        showNativeMessage(if (mode == "RANDOM") "Random call rotation is enabled. The next ringtone will be chosen after each call ends." else "Sequential call rotation is enabled. The next ringtone will advance after each call ends.")
+        if (playlist.isNotEmpty()) {
+            try {
+                RingtoneManager.setActualDefaultRingtoneUri(this, RingtoneManager.TYPE_RINGTONE, playlist[index])
+            } catch (e: Exception) {
+                showNativeMessage("Could not activate imported playlist: ${e.message ?: "system rejected ringtone"}.")
+                return
+            }
+        } else {
+            saveTone(tones[if (mode == "RANDOM") Random.nextInt(tones.size) else 0], true)
+        }
+        val sourceLabel = if (playlist.isEmpty()) "built-in demo tones (import audio to use your own playlist)" else "${playlist.size} imported tones"
+        showNativeMessage(if (mode == "RANDOM") "Random rotation enabled using $sourceLabel. The next tone is selected after each call ends." else "Sequential rotation enabled using $sourceLabel. The next tone advances after each call ends.")
     }
 
     private fun disableCallRotationMode() {
