@@ -163,6 +163,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setContactRingtone() { runOnUiThread { startContactPicker() } }
         @JavascriptInterface fun setFamilyContactRingtone() { runOnUiThread { startGroupContactPicker("Family") } }
         @JavascriptInterface fun setFriendsContactRingtone() { runOnUiThread { startGroupContactPicker("Friends") } }
+        @JavascriptInterface fun setLibraryTone(url: String, name: String, target: String) { runOnUiThread { importLibraryTone(url, name, target) } }
         @JavascriptInterface fun setRandomRotation() { runOnUiThread { requestCallRotation("RANDOM") } }
         @JavascriptInterface fun setSequentialRotation() { runOnUiThread { requestCallRotation("SEQUENTIAL") } }
         @JavascriptInterface fun disableCallRotation() { runOnUiThread { disableCallRotationMode() } }
@@ -233,6 +234,72 @@ class MainActivity : Activity() {
     private fun showNativeMessage(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         if (::webView.isInitialized) webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('rs-native-status',{detail:" + org.json.JSONObject.quote(message) + "}));", null)
+    }
+
+    private fun importLibraryTone(url: String, name: String, target: String) {
+        val targetType = when (target) {
+            "ringtone" -> RingtoneManager.TYPE_RINGTONE
+            "notification" -> RingtoneManager.TYPE_NOTIFICATION
+            "alarm" -> RingtoneManager.TYPE_ALARM
+            "contact" -> RingtoneManager.TYPE_RINGTONE
+            else -> {
+                showNativeMessage("Unknown sound destination.")
+                return
+            }
+        }
+        if (!url.startsWith("https://")) {
+            showNativeMessage("Only secure HTTPS audio links can be imported.")
+            return
+        }
+        showNativeMessage("Downloading $name from Sound Library…")
+        Thread {
+            var savedUri: Uri? = null
+            try {
+                val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    instanceFollowRedirects = true
+                }
+                connection.connect()
+                if (connection.responseCode !in 200..299) {
+                    throw IllegalStateException("Audio server returned HTTP ${connection.responseCode}")
+                }
+                val mimeType = connection.contentType?.substringBefore(";")?.takeIf { it.startsWith("audio/") } ?: "audio/mpeg"
+                val extension = android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType) ?: "mp3"
+                val safeName = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(70).ifBlank { "Ringtone Studio Track" }
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, "${safeName}.${extension}")
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+                    if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, "Ringtones/Ringtone Studio")
+                    put(MediaStore.Audio.Media.IS_RINGTONE, if (targetType == RingtoneManager.TYPE_RINGTONE) 1 else 0)
+                    put(MediaStore.Audio.Media.IS_NOTIFICATION, if (targetType == RingtoneManager.TYPE_NOTIFICATION) 1 else 0)
+                    put(MediaStore.Audio.Media.IS_ALARM, if (targetType == RingtoneManager.TYPE_ALARM) 1 else 0)
+                }
+                savedUri = contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Could not create the downloaded audio file")
+                connection.inputStream.use { input ->
+                    contentResolver.openOutputStream(savedUri!!)?.use { output -> input.copyTo(output) }
+                        ?: throw IllegalStateException("Could not save the downloaded audio")
+                }
+                connection.disconnect()
+                val completedUri = savedUri
+                runOnUiThread {
+                    lastSavedUri = completedUri
+                    importedAudioName = name
+                    pendingRingtoneType = targetType
+                    if (target == "contact") {
+                        showNativeMessage("$name downloaded. Choose the contact to assign it.")
+                        startContactPicker()
+                    } else {
+                        setSystemSound(completedUri!!, targetType)
+                        showNativeMessage("$name downloaded. Android will apply it as your $target sound after permission is granted.")
+                    }
+                }
+            } catch (e: Exception) {
+                savedUri?.let { try { contentResolver.delete(it, null, null) } catch (_: Exception) {} }
+                runOnUiThread { showNativeMessage("Could not import $name: ${e.message ?: "download failed"}") }
+            }
+        }.start()
     }
 
     private fun setImportedSystemSound(type: Int) {
