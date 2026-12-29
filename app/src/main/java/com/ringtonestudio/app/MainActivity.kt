@@ -73,6 +73,7 @@ class MainActivity : Activity() {
     private var pendingContactUri: Uri? = null
     private var pendingAudioUri: Uri? = null
     private var pendingContactGroup: String? = null
+    private var pendingGroupApply: String? = null
     private var pendingRingtoneType: Int = RingtoneManager.TYPE_RINGTONE
     private var showingSavedOnly = false
     private var selectedCategory = "All"
@@ -926,10 +927,96 @@ class MainActivity : Activity() {
     private fun startContactPicker() { pendingContactGroup = null; startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), 4102) }
 
     private fun startGroupContactPicker(group: String) {
-        if (lastSavedUri == null) { showNativeMessage("Import or select an audio file first, then choose a $group contact."); return }
-        pendingContactGroup = group
-        showNativeMessage("Choose a $group contact. The selected imported ringtone will be assigned only to that contact.")
-        startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), 4102)
+        val toneUri = lastSavedUri
+        if (toneUri == null) {
+            showNativeMessage("Import or select the $group ringtone first, then apply it to your phone contacts.")
+            return
+        }
+        favorites.edit().putString("group_ringtone_uri_$group", toneUri.toString()).apply()
+        applyGroupRingtoneToContacts(group)
+    }
+
+    private fun applyGroupRingtoneToContacts(group: String) {
+        if (group != "Family" && group != "Friends") return
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(android.Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingGroupApply = group
+            requestPermissions(
+                arrayOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS),
+                4105
+            )
+            showNativeMessage("Allow Contacts access so Ringtone Studio can find every contact in the $group group and assign its saved ringtone.")
+            return
+        }
+        val rawUri = favorites.getString("group_ringtone_uri_$group", null)
+        val toneUri = try { rawUri?.let { Uri.parse(it) } } catch (_: Exception) { null }
+        if (toneUri == null) {
+            showNativeMessage("No saved $group ringtone was found. Choose or import the audio again.")
+            return
+        }
+        try {
+            val groupIds = mutableListOf<Long>()
+            contentResolver.query(
+                ContactsContract.Groups.CONTENT_URI,
+                arrayOf(ContactsContract.Groups._ID),
+                "LOWER(" + ContactsContract.Groups.TITLE + ")=?",
+                arrayOf(group.lowercase(java.util.Locale.ROOT)),
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) groupIds.add(cursor.getLong(0))
+            }
+            if (groupIds.isEmpty()) {
+                showNativeMessage("No phone Contacts group named $group was found. Create a $group group/label in your phone Contacts app, add the people, then tap Set $group ringtone again.")
+                return
+            }
+            markAudioType(toneUri, RingtoneManager.TYPE_RINGTONE)
+            val ringtoneValues = ContentValues().apply {
+                put(ContactsContract.Contacts.CUSTOM_RINGTONE, toneUri.toString())
+            }
+            var updated = 0
+            var matched = 0
+            for (groupId in groupIds) {
+                contentResolver.query(
+                    ContactsContract.Data.CONTENT_URI,
+                    arrayOf(ContactsContract.CommonDataKinds.GroupMembership.CONTACT_ID),
+                    ContactsContract.Data.MIMETYPE + "=? AND " +
+                        ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID + "=?",
+                    arrayOf(ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE, groupId.toString()),
+                    null
+                )?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val contactId = cursor.getLong(0)
+                        matched++
+                        val changed = contentResolver.update(
+                            ContactsContract.Contacts.CONTENT_URI,
+                            ringtoneValues,
+                            ContactsContract.Contacts._ID + "=?",
+                            arrayOf(contactId.toString())
+                        )
+                        if (changed > 0) updated++
+                    }
+                }
+            }
+            showNativeMessage(
+                if (matched == 0) "The phone has a $group group, but it contains no contacts. Add contacts to that group and try again."
+                else if (updated == matched) "$group ringtone applied to all $updated group contacts."
+                else "$group ringtone applied to $updated of $matched contacts. Check contact permissions and try again."
+            )
+        } catch (e: SecurityException) {
+            showNativeMessage("Contacts permission was denied. The $group ringtone was not applied.")
+        } catch (e: Exception) {
+            showNativeMessage("Could not apply the $group ringtone: ${e.message ?: "please try again"}")
+        }
+    }
+
+    private fun reapplySavedGroupRingtones() {
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED ||
+            checkSelfPermission(android.Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) return
+        listOf("Family", "Friends").forEach { group ->
+            if (!favorites.getString("group_ringtone_uri_$group", null).isNullOrBlank()) {
+                applyGroupRingtoneToContacts(group)
+            }
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -1122,6 +1209,15 @@ class MainActivity : Activity() {
                 status.text = "Contacts permission was denied. No contact ringtone was changed."
             }
         }
+        if (requestCode == 4105) {
+            val group = pendingGroupApply
+            pendingGroupApply = null
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED } && group != null) {
+                applyGroupRingtoneToContacts(group)
+            } else {
+                showNativeMessage("Contacts permission was denied. No group ringtone was changed.")
+            }
+        }
     }
 
     private fun markAudioType(uri: Uri, type: Int) {
@@ -1240,6 +1336,7 @@ class MainActivity : Activity() {
             }
         }
         continuePendingCallRotation()
+        reapplySavedGroupRingtones()
     }
 
     override fun onStop() {
