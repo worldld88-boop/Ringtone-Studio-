@@ -24,4 +24,4 @@ The two QR images are displayed for manual UPI payment. The app does not yet ver
 - QR payments must be manually verified until a secure payment backend is connected.
 
 ## Build
-GitHub Actions builds a debug APK on pushes to the main branch and uploads it as the `Ringtone-Studio-debug` artifact. A debug APK is for testing; a signed release APK and real-device validation are still required before public distribution.
+GitHub Actions builds a debug APK on pushes to `main` and `feature/android-ui-match-appdeploy-live`, and uploads it as the `Ringtone-Studio-debug` artifact. A debug APK is for testing; a signed release APK and real-device validation are still required before public distribution.
