@@ -48,12 +48,25 @@ class CallRotationReceiver : BroadcastReceiver() {
 
     private fun rotateForNextCall(context: Context, prefs: android.content.SharedPreferences, mode: String) {
         if (!Settings.System.canWrite(context)) return
-        val previous = prefs.getInt("call_rotation_index", 0).coerceIn(0, 119)
-        val next = if (mode == "RANDOM") Random.nextInt(0, 120) else (previous + 1) % 120
-        val uri = saveGeneratedTone(context, next) ?: return
+        val importedUris = prefs.getString("rotation_playlist", "").orEmpty()
+            .split("\\n")
+            .filter { it.isNotBlank() }
+            .mapNotNull { raw -> try { Uri.parse(raw) } catch (_: Exception) { null } }
+        val previous = prefs.getInt("call_rotation_index", 0).coerceAtLeast(0)
+        val importedUri = if (importedUris.isNotEmpty()) {
+            val selectedIndex = if (mode == "RANDOM") {
+                Random.nextInt(importedUris.size)
+            } else {
+                (previous + 1) % importedUris.size
+            }
+            prefs.edit().putInt("call_rotation_index", selectedIndex).apply()
+            importedUris[selectedIndex]
+        } else null
+        val generatedIndex = if (mode == "RANDOM") Random.nextInt(0, 120) else (previous + 1) % 120
+        val uri = importedUri ?: saveGeneratedTone(context, generatedIndex) ?: return
         try {
             RingtoneManager.setActualDefaultRingtoneUri(context, RingtoneManager.TYPE_RINGTONE, uri)
-            prefs.edit().putInt("call_rotation_index", next).apply()
+            if (importedUris.isEmpty()) prefs.edit().putInt("call_rotation_index", generatedIndex).apply()
         } catch (_: SecurityException) {
             // The user may have revoked Modify system settings access.
         } catch (_: Exception) {
