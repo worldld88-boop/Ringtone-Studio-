@@ -6,6 +6,7 @@ Ringtone Studio is an Android app for browsing, previewing, importing, saving an
 - 120 generated original tone patterns across Classic, Melody, Soft, Digital, Nature and Rhythm categories.
 - Search, three-second preview, saved favorites and a saved-sounds view.
 - Import audio from the phone using Android's document picker.
+- Each Sound Library track has a three-dot action menu to download its MP3 or import it directly into Android as the phone ringtone, notification sound, alarm sound, or a selected contact's ringtone (with the relevant user permissions).
 - Save generated tones as WAV files in the device's Ringtones collection.
 - Set phone ringtone, notification sound or alarm sound after Android's required system-settings permission is granted.
 - Choose a contact and assign the saved sound as that contact's ringtone after the user grants Contacts permission.
