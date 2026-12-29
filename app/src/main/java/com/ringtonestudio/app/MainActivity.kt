@@ -131,30 +131,7 @@ class MainActivity : Activity() {
                 }
             }
             setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-                try {
-                    if (url.isNullOrBlank() || !(url.startsWith("https://") || url.startsWith("http://"))) {
-                        Toast.makeText(this@MainActivity, "This download link is not supported.", Toast.LENGTH_LONG).show()
-                    } else {
-                        val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                        val safeName = guessedName.replace(Regex("""[\\/:*?"<>|]"""), "_").take(120).ifBlank { "Ringtone_Studio_Audio" }
-                        val request = DownloadManager.Request(Uri.parse(url)).apply {
-                            setTitle(safeName)
-                            setDescription("Downloading from Ringtone Studio Sound Library")
-                            setMimeType(mimeType ?: "application/octet-stream")
-                            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                            setAllowedOverMetered(true)
-                            setAllowedOverRoaming(false)
-                            addRequestHeader("User-Agent", userAgent ?: settings.userAgentString)
-                            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-                            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Ringtone Studio/$safeName")
-                        }
-                        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-                        val downloadId = manager.enqueue(request)
-                        showDownloadProgress(downloadId, safeName)
-                    }
-                } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Download failed: ${e.message ?: "please try again"}", Toast.LENGTH_LONG).show()
-                }
+                enqueueSoundLibraryDownload(url, URLUtil.guessFileName(url ?: "", contentDisposition, mimeType), mimeType, userAgent ?: settings.userAgentString)
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
@@ -191,6 +168,33 @@ class MainActivity : Activity() {
         else super.onBackPressed()
     }
 
+
+    private fun enqueueSoundLibraryDownload(url: String?, suggestedName: String?, mimeType: String?, userAgent: String?) {
+        try {
+            if (url.isNullOrBlank() || !(url.startsWith("https://") || url.startsWith("http://"))) {
+                Toast.makeText(this, "This download link is not supported.", Toast.LENGTH_LONG).show()
+                return
+            }
+            val rawName = suggestedName?.takeIf { it.isNotBlank() } ?: "Ringtone_Studio_Audio.mp3"
+            val safeName = rawName.replace(Regex("""[\\/:*?"<>|]"""), "_").take(120).ifBlank { "Ringtone_Studio_Audio.mp3" }
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle(safeName)
+                setDescription("Downloading from Ringtone Studio Sound Library")
+                setMimeType(mimeType ?: "audio/mpeg")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(false)
+                addRequestHeader("User-Agent", userAgent ?: webView.settings.userAgentString)
+                CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Ringtone Studio/$safeName")
+            }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val downloadId = manager.enqueue(request)
+            showDownloadProgress(downloadId, safeName)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Download failed: ${e.message ?: "please try again"}", Toast.LENGTH_LONG).show()
+        }
+    }
 
     private fun showDownloadProgress(downloadId: Long, title: String) {
         downloadProgressRunnable?.let { downloadHandler.removeCallbacks(it) }
@@ -279,6 +283,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setContactRingtone() { runOnUiThread { startContactPicker() } }
         @JavascriptInterface fun setFamilyContactRingtone() { runOnUiThread { startGroupContactPicker("Family") } }
         @JavascriptInterface fun setFriendsContactRingtone() { runOnUiThread { startGroupContactPicker("Friends") } }
+        @JavascriptInterface fun downloadLibraryTone(url: String, name: String) { runOnUiThread { enqueueSoundLibraryDownload(url, name, "audio/mpeg", settings.userAgentString) } }
         @JavascriptInterface fun setLibraryTone(url: String, name: String, target: String) { runOnUiThread { importLibraryTone(url, name, target) } }
         @JavascriptInterface fun setRandomRotation() { runOnUiThread { requestCallRotation("RANDOM") } }
         @JavascriptInterface fun setSequentialRotation() { runOnUiThread { requestCallRotation("SEQUENTIAL") } }
