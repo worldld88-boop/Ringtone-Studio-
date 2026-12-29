@@ -13,6 +13,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.app.DownloadManager
+import android.app.AlertDialog
+import android.os.Handler
+import android.os.Looper
+import android.widget.ProgressBar
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.os.Vibrator
@@ -55,6 +59,11 @@ class MainActivity : Activity() {
     private var audioTrack: AudioTrack? = null
     private var importedPlayer: MediaPlayer? = null
     private var importedAudioName: String? = null
+    private val downloadHandler = Handler(Looper.getMainLooper())
+    private var downloadProgressDialog: AlertDialog? = null
+    private var downloadProgressBar: ProgressBar? = null
+    private var downloadProgressLabel: TextView? = null
+    private var downloadProgressRunnable: Runnable? = null
     private lateinit var editorActions: LinearLayout
     private lateinit var editorFileLabel: TextView
     private var selectedTone: Tone? = null
@@ -140,8 +149,8 @@ class MainActivity : Activity() {
                             setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Ringtone Studio/$safeName")
                         }
                         val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-                        manager.enqueue(request)
-                        Toast.makeText(this@MainActivity, "Download started. Find it in Files > Downloads > Ringtone Studio.", Toast.LENGTH_LONG).show()
+                        val downloadId = manager.enqueue(request)
+                        showDownloadProgress(downloadId, safeName)
                     }
                 } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, "Download failed: ${e.message ?: "please try again"}", Toast.LENGTH_LONG).show()
@@ -180,6 +189,81 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (::webView.isInitialized && webView.canGoBack()) webView.goBack()
         else super.onBackPressed()
+    }
+
+
+    private fun showDownloadProgress(downloadId: Long, title: String) {
+        downloadProgressRunnable?.let { downloadHandler.removeCallbacks(it) }
+        downloadProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+        }
+        downloadProgressLabel = TextView(this).apply {
+            text = "Preparing download…"
+            textSize = 14f
+            setPadding(0, 14, 0, 8)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 8, 24, 8)
+            addView(downloadProgressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 18))
+            addView(downloadProgressLabel)
+        }
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        downloadProgressDialog = AlertDialog.Builder(this)
+            .setTitle("Downloading: $title")
+            .setView(content)
+            .setNegativeButton("Cancel") { _, _ ->
+                manager.remove(downloadId)
+                downloadProgressRunnable?.let { downloadHandler.removeCallbacks(it) }
+                downloadProgressLabel?.text = "Download cancelled."
+            }
+            .create()
+        downloadProgressDialog?.setOnDismissListener {
+            downloadProgressRunnable?.let { downloadHandler.removeCallbacks(it) }
+        }
+        downloadProgressDialog?.show()
+
+        val poll = object : Runnable {
+            override fun run() {
+                val query = DownloadManager.Query().setFilterById(downloadId)
+                val cursor = try { manager.query(query) } catch (_: Exception) { null }
+                var keepPolling = false
+                cursor?.use {
+                    if (it.moveToFirst()) {
+                        val downloaded = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                        val state = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        if (total > 0) {
+                            val percent = ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
+                            downloadProgressBar?.progress = percent
+                            downloadProgressLabel?.text = "$percent% • ${formatBytes(downloaded)} / ${formatBytes(total)}"
+                        } else {
+                            downloadProgressLabel?.text = "${formatBytes(downloaded)} downloaded…"
+                        }
+                        when (state) {
+                            DownloadManager.STATUS_SUCCESSFUL -> {
+                                downloadProgressBar?.progress = 100
+                                downloadProgressLabel?.text = "100% • Download complete. Files > Downloads > Ringtone Studio."
+                            }
+                            DownloadManager.STATUS_FAILED -> downloadProgressLabel?.text = "Download failed. Please try again."
+                            DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> keepPolling = true
+                        }
+                    }
+                }
+                if (keepPolling && downloadProgressDialog?.isShowing == true) {
+                    downloadHandler.postDelayed(this, 400)
+                }
+            }
+        }
+        downloadProgressRunnable = poll
+        downloadHandler.post(poll)
+    }
+
+    private fun formatBytes(bytes: Long): String {
+        if (bytes < 1024) return "$bytes B"
+        if (bytes < 1024 * 1024) return "${bytes / 1024} KB"
+        return String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
     }
 
     private inner class AndroidRingtoneBridge {
@@ -1149,6 +1233,20 @@ class MainActivity : Activity() {
             }
         }
         continuePendingCallRotation()
+    }
+
+    override fun onStop() {
+        // Stop all in-app audio previews whenever the app leaves the foreground,
+        // including when the user swipes Ringtone Studio away from Recents.
+        stopImportedPreview()
+        audioTrack?.let { player ->
+            try { player.pause() } catch (_: Exception) {}
+            try { player.flush() } catch (_: Exception) {}
+            try { player.stop() } catch (_: Exception) {}
+            try { player.release() } catch (_: Exception) {}
+        }
+        audioTrack = null
+        super.onStop()
     }
 
     override fun onDestroy() {
