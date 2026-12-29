@@ -194,20 +194,22 @@ class MainActivity : Activity() {
 
     private fun showDownloadProgress(downloadId: Long, title: String) {
         downloadProgressRunnable?.let { downloadHandler.removeCallbacks(it) }
-        downloadProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = 0
         }
-        downloadProgressLabel = TextView(this).apply {
+        val progressLabel = TextView(this).apply {
             text = "Preparing download…"
             textSize = 14f
             setPadding(0, 14, 0, 8)
         }
+        downloadProgressBar = progressBar
+        downloadProgressLabel = progressLabel
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(24, 8, 24, 8)
-            addView(downloadProgressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 18))
-            addView(downloadProgressLabel)
+            addView(progressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 18))
+            addView(progressLabel)
         }
         val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
         downloadProgressDialog = AlertDialog.Builder(this)
