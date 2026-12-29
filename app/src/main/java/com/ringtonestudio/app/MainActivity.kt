@@ -11,6 +11,10 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.app.DownloadManager
+import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.os.VibrationEffect
@@ -115,6 +119,32 @@ class MainActivity : Activity() {
                     super.onPageFinished(view, url)
                     view?.evaluateJavascript(CREATOR_PANEL_MOBILE_FIX, null)
                     view?.evaluateJavascript(NATIVE_AUDIO_PANEL, null)
+                }
+            }
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                try {
+                    if (url.isNullOrBlank() || !(url.startsWith("https://") || url.startsWith("http://"))) {
+                        Toast.makeText(this@MainActivity, "This download link is not supported.", Toast.LENGTH_LONG).show()
+                    } else {
+                        val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+                        val safeName = guessedName.replace(Regex("[\\\\/:*?\\"<>|]"), "_").take(120).ifBlank { "Ringtone_Studio_Audio" }
+                        val request = DownloadManager.Request(Uri.parse(url)).apply {
+                            setTitle(safeName)
+                            setDescription("Downloading from Ringtone Studio Sound Library")
+                            setMimeType(mimeType ?: "application/octet-stream")
+                            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                            setAllowedOverMetered(true)
+                            setAllowedOverRoaming(false)
+                            addRequestHeader("User-Agent", userAgent ?: settings.userAgentString)
+                            CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
+                            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Ringtone Studio/$safeName")
+                        }
+                        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                        manager.enqueue(request)
+                        Toast.makeText(this@MainActivity, "Download started. Find it in Files > Downloads > Ringtone Studio.", Toast.LENGTH_LONG).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "Download failed: ${e.message ?: "please try again"}", Toast.LENGTH_LONG).show()
                 }
             }
             webChromeClient = object : WebChromeClient() {
