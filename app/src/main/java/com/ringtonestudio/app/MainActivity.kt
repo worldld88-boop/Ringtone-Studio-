@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private var lastSavedUri: Uri? = null
     private var pendingContactUri: Uri? = null
     private var pendingAudioUri: Uri? = null
+    private var pendingContactGroup: String? = null
     private var pendingRingtoneType: Int = RingtoneManager.TYPE_RINGTONE
     private var showingSavedOnly = false
     private var selectedCategory = "All"
@@ -160,6 +161,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setNotification() { runOnUiThread { setImportedSystemSound(RingtoneManager.TYPE_NOTIFICATION) } }
         @JavascriptInterface fun setAlarm() { runOnUiThread { setImportedSystemSound(RingtoneManager.TYPE_ALARM) } }
         @JavascriptInterface fun setContactRingtone() { runOnUiThread { startContactPicker() } }
+        @JavascriptInterface fun setFamilyContactRingtone() { runOnUiThread { startGroupContactPicker("Family") } }
+        @JavascriptInterface fun setFriendsContactRingtone() { runOnUiThread { startGroupContactPicker("Friends") } }
         @JavascriptInterface fun setRandomRotation() { runOnUiThread { requestCallRotation("RANDOM") } }
         @JavascriptInterface fun setSequentialRotation() { runOnUiThread { requestCallRotation("SEQUENTIAL") } }
         @JavascriptInterface fun disableCallRotation() { runOnUiThread { disableCallRotationMode() } }
@@ -232,7 +235,7 @@ class MainActivity : Activity() {
         if (!/RingtoneStudioAndroid/i.test(navigator.userAgent) || window.__rsNativePanel) return;
         window.__rsNativePanel = true;
         var box=document.createElement('section'); box.id='rs-native-audio-tools';
-        box.innerHTML='<b>Android Ringtone Tools</b><p>System sound changes require your approval. No setting is changed before permission is granted.</p><div class="rs-native-grid"><button data-a="chooseAudio">Import audio</button><button data-a="previewAudio">Preview</button><button data-a="stopAudio">Stop</button><button data-a="checkSystemPermission">Check / allow system permission</button><button data-a="setRingtone">Set phone ringtone</button><button data-a="setNotification">Set notification sound</button><button data-a="setAlarm">Set alarm sound</button><button data-a="setContactRingtone" style="grid-column:1/-1">Choose contact ringtone</button><button data-a="previewVibration" style="grid-column:1/-1">Test vibration</button><button data-a="setRandomRotation">Enable random call rotation</button><button data-a="setSequentialRotation">Enable sequential call rotation</button><button data-a="disableCallRotation" style="grid-column:1/-1">Turn off automatic rotation</button></div><small id="rs-native-status"></small><p><b>Automatic rotation:</b> after each completed or missed call, the app selects the ringtone for the next call. Android does not allow this app to replace the ringtone already playing during an incoming call. Phone-state permission is used only to detect ringing/off-hook/idle state; phone numbers and call logs are not read.</p>';
+        box.innerHTML='<b>Android Ringtone Tools</b><p>System sound changes require your approval. No setting is changed before permission is granted.</p><div class="rs-native-grid"><button data-a="chooseAudio">Import audio</button><button data-a="previewAudio">Preview</button><button data-a="stopAudio">Stop</button><button data-a="checkSystemPermission">Check / allow system permission</button><button data-a="setRingtone">Set phone ringtone</button><button data-a="setNotification">Set notification sound</button><button data-a="setAlarm">Set alarm sound</button><button data-a="setContactRingtone" style="grid-column:1/-1">Choose contact ringtone</button><button data-a="setFamilyContactRingtone">Set Family ringtone</button><button data-a="setFriendsContactRingtone">Set Friends ringtone</button><button data-a="previewVibration" style="grid-column:1/-1">Test vibration</button><button data-a="setRandomRotation">Enable random call rotation</button><button data-a="setSequentialRotation">Enable sequential call rotation</button><button data-a="disableCallRotation" style="grid-column:1/-1">Turn off automatic rotation</button></div><small id="rs-native-status"></small><p><b>Rotation playlist:</b> imported audio is automatically added to the Random / Sequential playlist. Use Family or Friends to assign the currently imported sound to a selected contact. <b>Automatic rotation:</b> after each completed or missed call, the app selects the ringtone for the next call. Android does not allow this app to replace the ringtone already playing during an incoming call. Phone-state permission is used only to detect ringing/off-hook/idle state; phone numbers and call logs are not read.</p>';
         var st=document.createElement('style'); st.textContent='#rs-native-audio-tools{display:none;margin:18px 0;padding:16px;border:1px solid #6650a5;border-radius:18px;background:#17112f;color:#fff}#rs-native-audio-tools p{font-size:12px;opacity:.8}#rs-native-audio-tools .rs-native-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#rs-native-audio-tools button{min-height:44px;border:1px solid #8068c9;border-radius:12px;background:#302257;color:#fff;font-weight:600;padding:8px}#rs-native-status{display:block;margin-top:8px}'; document.head.appendChild(st);
         var target=document.querySelector('main')||document.body; target.insertBefore(box,target.firstChild);
         var gear=document.querySelector('.topbar .icon-btn:last-child');
@@ -720,7 +723,12 @@ class MainActivity : Activity() {
         lastSavedUri?.let { setSystemSound(it, type) }
     }
 
-    private fun startContactPicker() {
+    private fun startContactPicker() { pendingContactGroup = null; startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), 4102) }
+
+    private fun startGroupContactPicker(group: String) {
+        if (lastSavedUri == null) { showNativeMessage("Import or select an audio file first, then choose a $group contact."); return }
+        pendingContactGroup = group
+        showNativeMessage("Choose a $group contact. The selected imported ringtone will be assigned only to that contact.")
         startActivityForResult(Intent(Intent.ACTION_PICK, ContactsContract.Contacts.CONTENT_URI), 4102)
     }
 
@@ -786,6 +794,7 @@ class MainActivity : Activity() {
             input.use { sourceStream -> output.use { targetStream -> sourceStream.copyTo(targetStream) } }
             lastSavedUri = dest
             importedAudioName = originalName
+            addToRotationPlaylist(dest)
             if (::editorFileLabel.isInitialized) editorFileLabel.text = "Selected: ${originalName} • Saved in Ringtones/Ringtone Studio"
             if (::editorActions.isInitialized) editorActions.visibility = android.view.View.VISIBLE
             showNativeMessage("Audio imported: ${originalName}. Preview it or choose where to set it.")
@@ -867,8 +876,10 @@ class MainActivity : Activity() {
                     "${ContactsContract.Contacts._ID}=?",
                     arrayOf(contactId.toString())
                 )
+                val group = pendingContactGroup
+                if (changed > 0 && group != null) favorites.edit().putString("contact_group_${contactId}", group).apply()
                 status.text = if (changed > 0) {
-                    "Ringtone assigned to $displayName."
+                    if (group == null) "Ringtone assigned to $displayName." else "$group ringtone assigned to $displayName."
                 } else {
                     "Could not assign a ringtone to $displayName. Check contact permissions and try again."
                 }
@@ -879,7 +890,16 @@ class MainActivity : Activity() {
             status.text = "Contact ringtone failed: ${e.message ?: "please try again"}"
         } finally {
             pendingContactUri = null
+            pendingContactGroup = null
         }
+    }
+
+    private fun addToRotationPlaylist(uri: Uri) {
+        val existing = favorites.getString("rotation_playlist", "").orEmpty()
+            .split("\\n").filter { it.isNotBlank() }
+        val updated = (existing + uri.toString()).distinct().takeLast(100)
+        favorites.edit().putString("rotation_playlist", updated.joinToString("\\n")).apply()
+        showNativeMessage("Added to Random / Sequential playlist (${updated.size} imported tones).")
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
