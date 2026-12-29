@@ -127,7 +127,7 @@ class MainActivity : Activity() {
                         Toast.makeText(this@MainActivity, "This download link is not supported.", Toast.LENGTH_LONG).show()
                     } else {
                         val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                        val safeName = guessedName.replace(Regex("[\\\\/:*?\\"<>|]"), "_").take(120).ifBlank { "Ringtone_Studio_Audio" }
+                        val safeName = guessedName.replace(Regex("""[\\/:*?"<>|]"""), "_").take(120).ifBlank { "Ringtone_Studio_Audio" }
                         val request = DownloadManager.Request(Uri.parse(url)).apply {
                             setTitle(safeName)
                             setDescription("Downloading from Ringtone Studio Sound Library")
