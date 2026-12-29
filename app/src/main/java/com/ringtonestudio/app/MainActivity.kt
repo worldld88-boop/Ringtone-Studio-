@@ -283,7 +283,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setContactRingtone() { runOnUiThread { startContactPicker() } }
         @JavascriptInterface fun setFamilyContactRingtone() { runOnUiThread { startGroupContactPicker("Family") } }
         @JavascriptInterface fun setFriendsContactRingtone() { runOnUiThread { startGroupContactPicker("Friends") } }
-        @JavascriptInterface fun downloadLibraryTone(url: String, name: String) { runOnUiThread { enqueueSoundLibraryDownload(url, name, "audio/mpeg", settings.userAgentString) } }
+        @JavascriptInterface fun downloadLibraryTone(url: String, name: String) { runOnUiThread { enqueueSoundLibraryDownload(url, name, "audio/mpeg", webView.settings.userAgentString) } }
         @JavascriptInterface fun setLibraryTone(url: String, name: String, target: String) { runOnUiThread { importLibraryTone(url, name, target) } }
         @JavascriptInterface fun setRandomRotation() { runOnUiThread { requestCallRotation("RANDOM") } }
         @JavascriptInterface fun setSequentialRotation() { runOnUiThread { requestCallRotation("SEQUENTIAL") } }
