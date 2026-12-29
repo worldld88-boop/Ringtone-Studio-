@@ -160,6 +160,9 @@ class MainActivity : Activity() {
         @JavascriptInterface fun setNotification() { runOnUiThread { setImportedSystemSound(RingtoneManager.TYPE_NOTIFICATION) } }
         @JavascriptInterface fun setAlarm() { runOnUiThread { setImportedSystemSound(RingtoneManager.TYPE_ALARM) } }
         @JavascriptInterface fun setContactRingtone() { runOnUiThread { startContactPicker() } }
+        @JavascriptInterface fun setRandomRotation() { runOnUiThread { requestCallRotation("RANDOM") } }
+        @JavascriptInterface fun setSequentialRotation() { runOnUiThread { requestCallRotation("SEQUENTIAL") } }
+        @JavascriptInterface fun disableCallRotation() { runOnUiThread { disableCallRotationMode() } }
         @JavascriptInterface fun checkSystemPermission() { runOnUiThread {
             if (Settings.System.canWrite(this@MainActivity)) showNativeMessage("Modify system settings permission is allowed.")
             else { showNativeMessage("Permission required: allow Modify system settings."); startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName"))) }
@@ -171,6 +174,45 @@ class MainActivity : Activity() {
                 showNativeMessage("Vibration test played. No extra runtime prompt is required for Android's normal VIBRATE permission.")
             } else showNativeMessage("This phone does not report a vibrator.")
         } }
+    }
+
+    private fun requestCallRotation(mode: String) {
+        favorites.edit().putString("pending_call_rotation_mode", mode).apply()
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.READ_PHONE_STATE), 4104)
+            showNativeMessage("Allow Phone state permission to detect when a call ends. The app does not read phone numbers or call logs.")
+            return
+        }
+        continuePendingCallRotation()
+    }
+
+    private fun continuePendingCallRotation() {
+        val mode = favorites.getString("pending_call_rotation_mode", null) ?: return
+        if (checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) return
+        if (!Settings.System.canWrite(this)) {
+            showNativeMessage("Allow Modify system settings to enable automatic ringtone rotation, then return to the app.")
+            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+            return
+        }
+        val index = if (mode == "RANDOM") Random.nextInt(tones.size) else 0
+        favorites.edit()
+            .putString("call_rotation_mode", mode)
+            .putInt("call_rotation_index", index)
+            .putBoolean("call_rotation_call_seen", false)
+            .remove("pending_call_rotation_mode")
+            .apply()
+        pendingRingtoneType = RingtoneManager.TYPE_RINGTONE
+        saveTone(tones[index], true)
+        showNativeMessage(if (mode == "RANDOM") "Random call rotation is enabled. The next ringtone will be chosen after each call ends." else "Sequential call rotation is enabled. The next ringtone will advance after each call ends.")
+    }
+
+    private fun disableCallRotationMode() {
+        favorites.edit()
+            .remove("call_rotation_mode")
+            .remove("pending_call_rotation_mode")
+            .putBoolean("call_rotation_call_seen", false)
+            .apply()
+        showNativeMessage("Automatic call rotation is off. Your current phone ringtone was not changed.")
     }
 
     private fun showNativeMessage(message: String) {
@@ -190,7 +232,7 @@ class MainActivity : Activity() {
         if (!/RingtoneStudioAndroid/i.test(navigator.userAgent) || window.__rsNativePanel) return;
         window.__rsNativePanel = true;
         var box=document.createElement('section'); box.id='rs-native-audio-tools';
-        box.innerHTML='<b>Android Ringtone Tools</b><p>System sound changes require your approval. No setting is changed before permission is granted.</p><div class="rs-native-grid"><button data-a="chooseAudio">Import audio</button><button data-a="previewAudio">Preview</button><button data-a="stopAudio">Stop</button><button data-a="checkSystemPermission">Check / allow system permission</button><button data-a="setRingtone">Set phone ringtone</button><button data-a="setNotification">Set notification sound</button><button data-a="setAlarm">Set alarm sound</button><button data-a="setContactRingtone" style="grid-column:1/-1">Choose contact ringtone</button><button data-a="previewVibration" style="grid-column:1/-1">Test vibration</button></div><small id="rs-native-status"></small><p><b>Modes:</b> Automatic next-call rotation and Family contact groups require additional call/contacts integration; they are not active in this build.</p>';
+        box.innerHTML='<b>Android Ringtone Tools</b><p>System sound changes require your approval. No setting is changed before permission is granted.</p><div class="rs-native-grid"><button data-a="chooseAudio">Import audio</button><button data-a="previewAudio">Preview</button><button data-a="stopAudio">Stop</button><button data-a="checkSystemPermission">Check / allow system permission</button><button data-a="setRingtone">Set phone ringtone</button><button data-a="setNotification">Set notification sound</button><button data-a="setAlarm">Set alarm sound</button><button data-a="setContactRingtone" style="grid-column:1/-1">Choose contact ringtone</button><button data-a="previewVibration" style="grid-column:1/-1">Test vibration</button><button data-a="setRandomRotation">Enable random call rotation</button><button data-a="setSequentialRotation">Enable sequential call rotation</button><button data-a="disableCallRotation" style="grid-column:1/-1">Turn off automatic rotation</button></div><small id="rs-native-status"></small><p><b>Automatic rotation:</b> after each completed or missed call, the app selects the ringtone for the next call. Android does not allow this app to replace the ringtone already playing during an incoming call. Phone-state permission is used only to detect ringing/off-hook/idle state; phone numbers and call logs are not read.</p>';
         var st=document.createElement('style'); st.textContent='#rs-native-audio-tools{display:none;margin:18px 0;padding:16px;border:1px solid #6650a5;border-radius:18px;background:#17112f;color:#fff}#rs-native-audio-tools p{font-size:12px;opacity:.8}#rs-native-audio-tools .rs-native-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#rs-native-audio-tools button{min-height:44px;border:1px solid #8068c9;border-radius:12px;background:#302257;color:#fff;font-weight:600;padding:8px}#rs-native-status{display:block;margin-top:8px}'; document.head.appendChild(st);
         var target=document.querySelector('main')||document.body; target.insertBefore(box,target.firstChild);
         var gear=document.querySelector('.topbar .icon-btn:last-child');
@@ -842,6 +884,15 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4104) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                continuePendingCallRotation()
+            } else {
+                favorites.edit().remove("pending_call_rotation_mode").apply()
+                showNativeMessage("Phone state permission was denied. Automatic rotation remains off.")
+            }
+            return
+        }
         if (requestCode == 4103) {
             val contactUri = pendingContactUri
             pendingContactUri = null
@@ -968,6 +1019,7 @@ class MainActivity : Activity() {
                 }
             }
         }
+        continuePendingCallRotation()
     }
 
     override fun onDestroy() {
